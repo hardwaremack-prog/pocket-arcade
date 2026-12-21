@@ -1,0 +1,991 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MacBandit</title>
+<style>
+  :root{
+    --black:#000000;
+    --white:#ffffff;
+    --gray-light:#dcdcdc;
+    --gray-mid:#a0a0a0;
+    --gray-dark:#5a5a5a;
+    --jackpot:#b30000;
+  }
+  * { box-sizing:border-box; -webkit-font-smoothing:none; }
+  html,body{
+    margin:0; padding:0; height:100%;
+    background:
+      repeating-conic-gradient(var(--gray-mid) 0% 25%, var(--gray-light) 0% 50%) 50% / 4px 4px;
+    display:flex; align-items:center; justify-content:center;
+    font-family: Monaco, "Lucida Console", "Courier New", monospace;
+    color:var(--black);
+    overflow:hidden;
+  }
+  .case{ flex:none; }
+  .case{
+    position:relative;
+    padding:22px 18px 40px;
+    border-radius:16px;
+    box-shadow: 6px 8px 0 rgba(0,0,0,0.4), inset 0 2px 0 rgba(255,255,255,0.4);
+    transition:background .2s, border-color .2s;
+  }
+  .case.se30{ background:#ded7bf; border:3px solid #b3ab8e; }
+  .case.iici{ background:#d4d3ca; border:3px solid #a5a396; }
+  .case.lciii{ background:#e2e0d6; border:3px solid #b8b5a6; }
+  .case.quadra{ background:#c2c3bd; border:3px solid #8f9089; }
+
+  .vents{
+    display:flex; gap:3px; justify-content:center;
+    margin-bottom:14px;
+  }
+  .vents span{
+    width:5px; height:5px; border-radius:50%;
+    background:rgba(0,0,0,0.25);
+  }
+
+  .nameplate{
+    margin-top:12px;
+    display:flex; align-items:center; justify-content:center; gap:6px;
+    font-size:10px; letter-spacing:.5px; color:#4a4a44;
+  }
+  .badge{
+    width:12px; height:12px; border-radius:2px;
+    background:conic-gradient(#5cb85c,#f0ad4e,#d9534f,#9b59b6,#337ab7,#5cb85c);
+    display:inline-block;
+    box-shadow:0 0 0 1px rgba(0,0,0,0.3);
+  }
+
+  .window{
+    width:440px;
+    background:var(--white);
+    border:2px solid var(--black);
+    box-shadow: 4px 4px 0 rgba(0,0,0,0.55);
+    user-select:none;
+  }
+  .titlebar{
+    height:22px;
+    border-bottom:2px solid var(--black);
+    display:flex; align-items:center;
+    padding:0 4px;
+    background:
+      repeating-linear-gradient(var(--white), var(--white) 2px, var(--black) 2px, var(--black) 3px);
+  }
+  .titlebar .closebox{
+    width:12px;height:12px;border:1.5px solid var(--black);background:var(--white);margin-right:6px;flex:0 0 auto;
+  }
+  .titlebar .label{
+    background:var(--white);
+    padding:0 8px;
+    font-size:12px;
+    font-weight:bold;
+    letter-spacing:1px;
+    margin:0 auto;
+  }
+  .menubar{
+    display:flex;
+    border-bottom:2px solid var(--black);
+    font-size:11px;
+  }
+  .menubar div{
+    padding:3px 10px;
+    border-right:1px solid var(--black);
+    cursor:pointer;
+  }
+  .menubar div:last-child{border-right:none;}
+  .menubar div:hover, .menubar div:active{background:var(--black); color:var(--white);}
+
+  .content{ padding:12px; }
+
+  .statrow{
+    display:flex; justify-content:space-between;
+    font-size:12px;
+    border:1.5px solid var(--black);
+    padding:4px 8px;
+    margin-bottom:8px;
+    background:var(--gray-light);
+  }
+  .statrow span.val{font-weight:bold;}
+
+  .machine{
+    display:flex;
+    gap:10px;
+    align-items:stretch;
+  }
+
+  .reels{
+    flex:1;
+    display:flex;
+    gap:2px;
+    background:var(--black);
+    border:2px solid var(--black);
+    padding:2px;
+  }
+  .reel{
+    width:33.33%;
+    height:130px;
+    overflow:hidden;
+    background:var(--white);
+    position:relative;
+  }
+  .reel .strip{
+    position:absolute;
+    left:0; top:0; width:100%;
+  }
+  .symbol{
+    height:130px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-size:66px;
+    line-height:1;
+  }
+  .ic{
+    width:1.2em; height:1.2em;
+    vertical-align:-0.25em;
+    stroke:#000; stroke-width:2.5; stroke-linejoin:round; stroke-linecap:round;
+  }
+  .symbol .ic{ width:76px; height:76px; }
+  .paytable .ic{ width:14px; height:14px; margin-right:4px; }
+  .reel::before, .reel::after{
+    content:"";
+    position:absolute; left:0; right:0; height:8px;
+    background:var(--black);
+    z-index:2;
+  }
+  .reel::before{ top:0; }
+  .reel::after{ bottom:0; }
+
+  .lever-wrap{
+    width:54px; flex:none;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:flex-start;
+    padding-top:4px;
+  }
+  .lever-track{
+    width:8px; height:130px;
+    background:var(--gray-dark);
+    border:1.5px solid var(--black);
+    position:relative;
+  }
+  .lever-knob{
+    width:52px; height:52px;
+    border-radius:50%;
+    /* a shine, then diagonal stripes */
+    background:
+      radial-gradient(circle at 34% 30%, #fff 0 9%, transparent 10%),
+      repeating-linear-gradient(135deg, var(--white) 0 4px, #9a9a9a 4px 6px);
+    border:2px solid var(--black);
+    position:absolute;
+    left:50%; transform:translateX(-50%);
+    top:0px;
+    cursor:grab;
+    transition:top .18s cubic-bezier(.34,1.56,.64,1);
+    box-shadow:2px 2px 0 rgba(0,0,0,0.4);
+    touch-action:none;
+  }
+  .lever-knob.dragging{ cursor:grabbing; transition:none; }
+
+  .paytable{
+    margin-top:10px;
+    border:1.5px solid var(--black);
+    font-size:10px;
+    padding:5px 8px;
+    background:var(--gray-light);
+  }
+  .paytable div{ display:flex; justify-content:space-between; padding:1px 0; }
+  .oddsrow{ border-top:1px solid var(--black); margin-top:3px; padding-top:3px !important; font-weight:bold; }
+  .paytable .title{ font-weight:bold; text-align:center; border-bottom:1px solid var(--black); margin-bottom:3px; padding-bottom:2px; }
+
+  .betrow{
+    display:flex; align-items:center; justify-content:center; gap:10px;
+    margin-top:10px;
+  }
+  .betbtn{
+    width:22px;height:22px;
+    border:1.5px solid var(--black);
+    background:var(--white);
+    display:flex;align-items:center;justify-content:center;
+    cursor:pointer;
+    font-size:12px;
+    font-weight:bold;
+  }
+  .betbtn:active{ background:var(--black); color:var(--white); }
+  .betlabel{ min-width:66px; text-align:center; }
+  .quickbets{ display:flex; gap:5px; margin-left:4px; }
+  .betbtn.quick{ width:auto; min-width:44px; height:34px; padding:0 6px; font-size:13px; font-weight:bold; }
+  .betbtn.quick.on{ background:var(--black); color:var(--white); }
+  .betbtn.quick.off{ opacity:.35; cursor:default; }
+  .betlabel{ font-size:12px; font-weight:bold; min-width:90px; text-align:center; }
+
+  .loanbox{
+    margin-top:8px;
+    border:1.5px solid var(--black);
+    padding:6px 8px;
+    background:var(--gray-light);
+  }
+  .loanbox .lrow{
+    display:flex; justify-content:space-between;
+    font-size:11px;
+    padding:1px 0;
+  }
+  .loanbox .lbuttons{
+    display:flex; gap:6px; margin-top:6px;
+  }
+  .loanbtn{
+    flex:1;
+    border:1.5px solid var(--black);
+    background:var(--white);
+    font-size:10px;
+    font-weight:bold;
+    padding:4px 2px;
+    text-align:center;
+    cursor:pointer;
+  }
+  .loanbtn:active{ background:var(--black); color:var(--white); }
+  .loanbtn.disabled{ opacity:0.4; cursor:default; }
+  .loanbtn.disabled:active{ background:var(--white); color:var(--black); }
+
+  .message{
+    margin-top:8px;
+    font-size:11px;
+    text-align:center;
+    min-height:14px;
+    font-weight:bold;
+  }
+  .message.jackpot{ color:var(--jackpot); }
+
+  /* Mac-style modal dialog */
+  .progressive{
+    display:flex; align-items:center; justify-content:space-between;
+    background:var(--black); color:var(--white); border:2px solid var(--black); box-shadow:inset 0 0 0 1.5px var(--black), inset 0 0 0 2.5px #ffd22e;
+    padding:8px 12px; margin-bottom:4px; font-size:12px; font-weight:bold; letter-spacing:.5px;
+  }
+  .jacknote{ text-align:center; font-size:10.5px; font-weight:bold; line-height:1.3; margin-bottom:7px; }
+  .progressive b{ font-size:24px; line-height:1; color:#ffd22e; letter-spacing:1px; font-variant-numeric:tabular-nums; }
+  .progressive.won{ animation:jackWon .3s steps(1) infinite; }
+  @keyframes jackWon{ 50%{ background:var(--jackpot); } }
+  @media (prefers-reduced-motion:reduce){ .progressive.won{ animation:none; } }
+
+  /* three sevens */
+  #party{ position:fixed; inset:0; z-index:20; pointer-events:none; display:flex; align-items:center; justify-content:center; }
+  #party.hidden{ display:none; }
+  #party canvas{ position:absolute; inset:0; width:100%; height:100%; }
+  .congrats{
+    position:relative; text-align:center; font-weight:bold; line-height:1.15;
+    font-size:min(8.6vw, 76px); color:var(--white);
+    padding:.35em .3em; background:var(--jackpot);
+    border:.08em solid var(--black); box-shadow:.12em .12em 0 rgba(0,0,0,.55), inset 0 0 0 .06em var(--white);
+    animation:congrats .5s cubic-bezier(.3,1.7,.5,1), congratsBlink .5s .5s steps(1) 7;
+  }
+  .congrats small{ display:block; font-size:.55em; }
+  @keyframes congrats{ from{ transform:scale(.1); } to{ transform:scale(1); } }
+  @keyframes congratsBlink{ 50%{ background:#1c49c9; } }
+  @media (prefers-reduced-motion:reduce){ .congrats{ animation:none; } }
+
+  .overlay{
+    position:fixed; inset:0;
+    background:rgba(0,0,0,0.25);
+    display:flex; align-items:center; justify-content:center;
+    z-index:10;
+  }
+  .overlay.hidden{ display:none; }
+  .dialog{
+    width:260px;
+    background:var(--white);
+    border:2px solid var(--black);
+    box-shadow:4px 4px 0 rgba(0,0,0,0.55);
+  }
+  .dialog .dtitle{
+    height:20px;
+    border-bottom:2px solid var(--black);
+    background:repeating-linear-gradient(var(--white), var(--white) 2px, var(--black) 2px, var(--black) 3px);
+    display:flex; align-items:center;
+  }
+  .dialog .dtitle span{ background:var(--white); margin:0 auto; padding:0 6px; font-size:11px; font-weight:bold; }
+  .dialog .dbody{ padding:14px 12px; font-size:12px; text-align:center; }
+  .dialog input{
+    font-family:inherit; font-size:12px;
+    border:1.5px solid var(--black);
+    padding:4px 6px;
+    width:100%;
+    margin-top:8px;
+  }
+  .dialog .dbuttons{
+    display:flex; justify-content:center; gap:10px;
+    padding:0 12px 14px;
+  }
+  .dbtn{
+    border:1.5px solid var(--black);
+    padding:5px 16px;
+    font-size:12px;
+    font-weight:bold;
+    background:var(--white);
+    cursor:pointer;
+  }
+  .dbtn:active{ background:var(--black); color:var(--white); }
+  .dbtn.default{ box-shadow: 0 0 0 2px var(--white), 0 0 0 3.5px var(--black); }
+</style>
+</head>
+<body>
+
+<!-- Slot symbols are drawn here instead of using emoji, so they show on computers with no emoji font (like a fresh Raspberry Pi). -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="ic-cherry" viewBox="0 0 64 64"><path d="M20 40C20 26 24 16 33 9C40 16 45 25 46 37" fill="none" stroke="#000" stroke-width="5"/><path d="M20 40C20 26 24 16 33 9C40 16 45 25 46 37" fill="none" stroke="#4c9a2a" stroke-width="2"/><path d="M33 9C41 2 52 3 59 10C50 17 40 17 33 9Z" fill="#4c9a2a"/><circle cx="19" cy="47" r="12" fill="#d0122b"/><circle cx="45" cy="45" r="12" fill="#d0122b"/><path d="M12 45Q13 40 18 39M38 43Q39 38 44 37" fill="none" stroke="#fff"/></symbol>
+  <symbol id="ic-lemon" viewBox="0 0 64 64"><path d="M5 37C7 35 8 32 10 28C16 14 36 9 49 19C52 21 56 21 59 24C60 27 57 30 57 34C54 51 32 59 17 49C13 46 8 46 5 43Z" fill="#ffd91f"/><path d="M18 28Q24 20 34 19" fill="none" stroke="#fff" stroke-width="3.5"/></symbol>
+  <symbol id="ic-bell" viewBox="0 0 64 64"><circle cx="32" cy="53" r="6" fill="#a86b00"/><circle cx="32" cy="9" r="5" fill="#f5b51b"/><path d="M32 12C18 12 16 24 15 34C14 41 11 43 7 48H57C53 43 50 41 49 34C48 24 46 12 32 12Z" fill="#f5b51b"/><path d="M23 34Q23 23 29 19" fill="none" stroke="#fff" stroke-width="3.5"/><path d="M14 40H50" fill="none"/></symbol>
+  <symbol id="ic-seven" viewBox="0 0 64 64"><path d="M11 8H54V20C43 31 37 43 36 57H20C21 43 27 32 36 22H22V28H11Z" fill="#d0122b" stroke-width="3"/><path d="M16 13H48" fill="none" stroke="#fff"/></symbol>
+  <symbol id="ic-diamond" viewBox="0 0 64 64"><path d="M16 11H48L60 26L32 57L4 26Z" fill="#4fc3f7"/><path d="M16 11L22 26L32 11L42 26L48 11Z" fill="#c9f0ff"/><path d="M22 26L32 57L42 26Z" fill="#8fdcff"/><path d="M4 26H60" fill="none"/></symbol>
+  <symbol id="ic-grape" viewBox="0 0 64 64"><path d="M32 20V6" fill="none" stroke-width="4"/><path d="M32 15C37 5 49 4 56 10C51 19 40 21 32 15Z" fill="#4c9a2a"/><circle cx="17" cy="27" r="7.5" fill="#8e44ad"/><circle cx="14.5" cy="24.5" r="1.8" fill="#dcb6ee" stroke="none"/><circle cx="32" cy="27" r="7.5" fill="#8e44ad"/><circle cx="29.5" cy="24.5" r="1.8" fill="#dcb6ee" stroke="none"/><circle cx="47" cy="27" r="7.5" fill="#8e44ad"/><circle cx="44.5" cy="24.5" r="1.8" fill="#dcb6ee" stroke="none"/><circle cx="24.5" cy="39" r="7.5" fill="#8e44ad"/><circle cx="22.0" cy="36.5" r="1.8" fill="#dcb6ee" stroke="none"/><circle cx="39.5" cy="39" r="7.5" fill="#8e44ad"/><circle cx="37.0" cy="36.5" r="1.8" fill="#dcb6ee" stroke="none"/><circle cx="32" cy="51" r="7.5" fill="#8e44ad"/><circle cx="29.5" cy="48.5" r="1.8" fill="#dcb6ee" stroke="none"/></symbol>
+</svg>
+
+<div class="case se30" id="macCase">
+  <div class="vents">
+    <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+  </div>
+<div class="window">
+  <div class="titlebar">
+    <div class="closebox"></div>
+    <div class="label">MacBandit</div>
+  </div>
+  <div class="menubar">
+    <div id="menuNewGame">Game</div>
+    <div id="menuModel">Model: <span id="modelMenuLabel">SE/30</span></div>
+    <div id="menuSound">Sound: <span id="soundMenuLabel">On</span></div>
+    <div id="menuAbout">About</div>
+  </div>
+  <div class="content">
+    <div class="progressive" id="progressive"><span>7 7 7 JACKPOT</span><b id="jackpotVal"></b></div>
+    <div class="jacknote">Choosing Max bet increases your odds of winning the jackpot!</div>
+    <div class="statrow"><span>Player</span><span class="val" id="playerName">—</span></div>
+    <div class="statrow"><span>Cash</span><span class="val" id="cashVal">$0</span></div>
+
+    <div class="machine">
+      <div class="reels" id="reels">
+        <div class="reel"><div class="strip" id="strip0"></div></div>
+        <div class="reel"><div class="strip" id="strip1"></div></div>
+        <div class="reel"><div class="strip" id="strip2"></div></div>
+      </div>
+      <div class="lever-wrap">
+        <div class="lever-track">
+          <div class="lever-knob" id="lever"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="betrow">
+      <div class="betbtn" id="betDown">▼</div>
+      <div class="betlabel">Bet: $<span id="betVal">5</span></div>
+      <div class="betbtn" id="betUp">▲</div>
+      <div class="quickbets">
+        <div class="betbtn quick" data-bet="10">10</div>
+        <div class="betbtn quick" data-bet="15">15</div>
+        <div class="betbtn quick" data-bet="20">20</div>
+        <div class="betbtn quick" data-bet="max">Max</div>
+      </div>
+    </div>
+
+    <div class="message" id="message">Pull the handle to play.</div>
+
+    <div class="loanbox">
+      <div class="lrow"><span>Loan balance</span><span id="loanBalVal">$0</span></div>
+      <div class="lrow"><span>Variable rate</span><span id="loanRateVal">—</span></div>
+      <div class="lrow" style="font-size:9px; opacity:.7;"><span>Interest charged every 5 spins</span><span id="spinsToChargeVal">5 to go</span></div>
+      <div class="lbuttons">
+        <div class="loanbtn" id="borrowBtn">Borrow $50</div>
+        <div class="loanbtn" id="repayBtn">Repay $25</div>
+      </div>
+    </div>
+
+    <div class="paytable">
+      <div class="title">PAYOUTS (× bet)</div>
+      <div><span><svg class="ic"><use href="#ic-seven"/></svg><svg class="ic"><use href="#ic-seven"/></svg><svg class="ic"><use href="#ic-seven"/></svg></span><span><b>JACKPOT</b></span></div>
+      <div><span><svg class="ic"><use href="#ic-diamond"/></svg><svg class="ic"><use href="#ic-diamond"/></svg><svg class="ic"><use href="#ic-diamond"/></svg></span><span>50×</span></div>
+      <div><span><svg class="ic"><use href="#ic-bell"/></svg><svg class="ic"><use href="#ic-bell"/></svg><svg class="ic"><use href="#ic-bell"/></svg></span><span>20×</span></div>
+      <div><span><svg class="ic"><use href="#ic-grape"/></svg><svg class="ic"><use href="#ic-grape"/></svg><svg class="ic"><use href="#ic-grape"/></svg></span><span>10×</span></div>
+      <div><span><svg class="ic"><use href="#ic-lemon"/></svg><svg class="ic"><use href="#ic-lemon"/></svg><svg class="ic"><use href="#ic-lemon"/></svg></span><span>8×</span></div>
+      <div><span><svg class="ic"><use href="#ic-cherry"/></svg><svg class="ic"><use href="#ic-cherry"/></svg><svg class="ic"><use href="#ic-cherry"/></svg></span><span>5×</span></div>
+      <div><span>any 2 <svg class="ic"><use href="#ic-cherry"/></svg></span><span>2×</span></div>
+      <div class="oddsrow"><span>Wins now (bigger bet, better odds)</span><span id="oddsVal"></span></div>
+    </div>
+  </div>
+</div>
+  <div class="nameplate">
+    <span class="badge"></span>
+    <span id="modelLabel">Macintosh SE/30</span>
+  </div>
+</div>
+
+<div class="overlay" id="nameOverlay">
+  <div class="dialog">
+    <div class="dtitle"><span>New Game</span></div>
+    <div class="dbody">
+      Enter your name:
+      <input id="nameInput" type="text" maxlength="16" value="Player" placeholder="Player" autocomplete="off">
+    </div>
+    <div class="dbuttons">
+      <div class="dbtn default" id="nameOk">OK</div>
+    </div>
+  </div>
+</div>
+
+<div id="party" class="hidden" aria-live="polite"><canvas></canvas><div class="congrats">CONGRATULATIONS!<small id="partyWin"></small></div></div>
+
+<div class="overlay hidden" id="alertOverlay">
+  <div class="dialog">
+    <div class="dtitle"><span>MacBandit</span></div>
+    <div class="dbody" id="alertText">—</div>
+    <div class="dbuttons">
+      <div class="dbtn default" id="alertOk">OK</div>
+    </div>
+  </div>
+</div>
+
+<script>
+const SYMBOLS = ["cherry","lemon","bell","seven","diamond","grape"];
+const icon = name => `<svg class="ic" role="img" aria-label="${name}"><use href="#ic-${name}"/></svg>`;
+const REEL_COPIES = 8; // repeats of the symbol set per strip, for spin illusion
+const SYMBOL_H = 130;
+
+let cash = 100;
+let bet = 5;
+let playerName = "Player";
+let spinning = false;
+
+let loanBalance = 0;
+let loanRate = 0;        // current variable rate, e.g. 0.06 = 6%
+let spinsSinceCharge = 0;
+const CHARGE_EVERY = 5;
+const RATE_MIN = 0.03;   // 3%
+const RATE_MAX = 0.09;   // 9%
+
+function rollRate(){
+  return RATE_MIN + Math.random()*(RATE_MAX-RATE_MIN);
+}
+
+const cashVal = document.getElementById('cashVal');
+const betVal = document.getElementById('betVal');
+const oddsVal = document.getElementById('oddsVal');
+const playerNameEl = document.getElementById('playerName');
+const messageEl = document.getElementById('message');
+const lever = document.getElementById('lever');
+const nameOverlay = document.getElementById('nameOverlay');
+const alertOverlay = document.getElementById('alertOverlay');
+const alertText = document.getElementById('alertText');
+const alertOk = document.getElementById('alertOk');
+const loanBalVal = document.getElementById('loanBalVal');
+const loanRateVal = document.getElementById('loanRateVal');
+const spinsToChargeVal = document.getElementById('spinsToChargeVal');
+const borrowBtn = document.getElementById('borrowBtn');
+const repayBtn = document.getElementById('repayBtn');
+
+// ---------------- Audio engine (synthesized, no external files) ----------------
+let soundOn = true;
+let audioCtx = null;
+
+function ensureAudio(){
+  if(!audioCtx){
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  }
+  if(audioCtx.state === 'suspended') audioCtx.resume();
+  return audioCtx;
+}
+
+// Schedule a single tone with a short volume envelope so it doesn't click/pop.
+function tone(freq, dur, {type='square', vol=0.16, delay=0, slideTo=null} = {}){
+  if(!soundOn) return;
+  const ctx = ensureAudio();
+  const t0 = ctx.currentTime + delay;
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, t0);
+  if(slideTo) osc.frequency.exponentialRampToValueAtTime(Math.max(1,slideTo), t0+dur);
+  gain.gain.setValueAtTime(0.0001, t0);
+  gain.gain.exponentialRampToValueAtTime(vol, t0+0.01);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t0+dur);
+  osc.connect(gain).connect(ctx.destination);
+  osc.start(t0);
+  osc.stop(t0+dur+0.02);
+}
+
+const sfx = {
+  click(){ tone(700, 0.035, {type:'square', vol:0.10}); },
+  lever(){
+    tone(260, 0.09, {type:'square', vol:0.18});
+    tone(180, 0.10, {type:'square', vol:0.14, delay:0.06});
+  },
+  reelStop(i){
+    tone(150 + i*30, 0.09, {type:'square', vol:0.20});
+  },
+  win(){
+    [523,659,784].forEach((f,i)=>tone(f, 0.14, {type:'square', vol:0.16, delay:i*0.09}));
+  },
+  // a real-sounding bell: a hammer hitting it again and again
+  bell(strikes=12){
+    for(let i=0;i<strikes;i++)
+      [[1,.10],[2.01,.07],[2.76,.05],[5.4,.03]].forEach(([m,v])=>tone(1250*m, i===strikes-1 ? 1.3 : 0.45, {type:'sine', vol:v, delay:i*0.11}));
+  },
+  alarm(){
+    for(let i=0;i<7;i++){
+      tone(620, 0.3, {type:'sawtooth', vol:0.11, delay:0.2+i*0.6, slideTo:1150});
+      tone(1150, 0.3, {type:'sawtooth', vol:0.11, delay:0.5+i*0.6, slideTo:620});
+    }
+  },
+  jackpot(){
+    [523,659,784,1046,784,1046].forEach((f,i)=>tone(f, 0.16, {type:'square', vol:0.18, delay:i*0.1}));
+  },
+  lose(){
+    tone(220, 0.22, {type:'sawtooth', vol:0.12, slideTo:110});
+  },
+  borrow(){
+    tone(880, 0.07, {type:'square', vol:0.15});
+    tone(1180, 0.09, {type:'square', vol:0.15, delay:0.08});
+  },
+  repay(){
+    tone(440, 0.1, {type:'square', vol:0.14});
+  },
+  interest(){
+    tone(880, 0.12, {type:'square', vol:0.16});
+    tone(659, 0.18, {type:'square', vol:0.16, delay:0.14});
+  },
+  newGame(){
+    [523,784,1046].forEach((f,i)=>tone(f, 0.12, {type:'square', vol:0.15, delay:i*0.08}));
+  },
+};
+
+document.getElementById('menuSound').onclick = ()=>{
+  soundOn = !soundOn;
+  document.getElementById('soundMenuLabel').textContent = soundOn ? 'On' : 'Off';
+  if(soundOn){ ensureAudio(); sfx.click(); }
+};
+// ---------------------------------------------------------------------------
+
+function buildStrip(el){
+  el.innerHTML = "";
+  let seq = [];
+  for(let i=0;i<REEL_COPIES;i++) seq = seq.concat(SYMBOLS);
+  seq.forEach(s=>{
+    const d = document.createElement('div');
+    d.className = 'symbol';
+    d.innerHTML = icon(s);
+    el.appendChild(d);
+  });
+  el.style.top = '0px';
+}
+[0,1,2].forEach(i=>buildStrip(document.getElementById('strip'+i)));
+
+// --- The progressive jackpot: three sevens win all of it ---
+// It starts a little over $8,000, grows by every bet and by a dollar every two seconds, and is remembered on this device.
+const progressiveEl = document.getElementById('progressive'), jackpotVal = document.getElementById('jackpotVal');
+const freshJackpot = () => 8000 + Math.floor(Math.random() * 250);
+let jackpot = 0, jackpotWon = 0;                  // jackpotWon: the number just won stays up during the party
+try { jackpot = Math.floor(Number(localStorage.getItem('macbandit-jackpot'))) || 0; } catch (e) {}
+if(!(jackpot >= 8000 && jackpot < 1e9)) jackpot = freshJackpot();
+function showJackpot(){
+  jackpotVal.textContent = '$' + (jackpotWon || jackpot).toLocaleString('en-US');
+  progressiveEl.classList.toggle('won', jackpotWon > 0);
+}
+function growJackpot(n){
+  jackpot += n;
+  try { localStorage.setItem('macbandit-jackpot', jackpot); } catch (e) {}
+  showJackpot();
+}
+function winJackpot(){
+  jackpotWon = jackpot; jackpot = freshJackpot(); growJackpot(0);
+  return jackpotWon;
+}
+setInterval(()=>{ if(!document.hidden) growJackpot(1); }, 2000);
+showJackpot();
+
+const MAX_BET = 25;
+const quickBets = [...document.querySelectorAll('.quick')];
+// Max is the most you can bet: $25, or all you have if that's less
+function quickBet(b){ return b.dataset.bet === 'max' ? Math.max(1, Math.min(MAX_BET, cash)) : +b.dataset.bet; }
+quickBets.forEach(b=> b.onclick = ()=>{
+  if(spinning || b.classList.contains('off')) return;
+  sfx.click();
+  bet = quickBet(b);
+  updateStats();
+});
+
+function updateStats(){
+  cashVal.textContent = '$'+cash.toLocaleString('en-US');
+  betVal.textContent = bet;
+  oddsVal.textContent = `1 in ${(1/winChance(bet)).toFixed(1)}`;
+  quickBets.forEach(b=>{
+    const v = quickBet(b);
+    b.classList.toggle('on', bet === v && !(b.dataset.bet !== 'max' && v > cash));
+    b.classList.toggle('off', b.dataset.bet === 'max' ? cash < 1 : v > cash);
+  });
+  playerNameEl.textContent = playerName;
+  loanBalVal.textContent = '$'+Math.round(loanBalance).toLocaleString('en-US');
+  loanRateVal.textContent = loanBalance>0 ? (loanRate*100).toFixed(1)+'%' : '—';
+  spinsToChargeVal.textContent = loanBalance>0 ? (CHARGE_EVERY - spinsSinceCharge)+' to go' : '—';
+  repayBtn.classList.toggle('disabled', loanBalance<=0 || cash<=0);
+}
+
+borrowBtn.onclick = ()=>{
+  if(spinning) return;
+  sfx.borrow();
+  cash += 50;
+  if(loanBalance <= 0){
+    loanRate = rollRate();
+    spinsSinceCharge = 0;
+  }
+  loanBalance += 50;
+  updateStats();
+  messageEl.className = 'message';
+  messageEl.textContent = `Borrowed $50 at ${(loanRate*100).toFixed(1)}% variable interest.`;
+};
+
+repayBtn.onclick = ()=>{
+  if(spinning || loanBalance<=0 || cash<=0) return;
+  sfx.repay();
+  const payment = Math.min(25, cash, loanBalance);
+  cash -= payment;
+  loanBalance -= payment;
+  if(loanBalance <= 0){
+    loanBalance = 0;
+    loanRate = 0;
+    spinsSinceCharge = 0;
+  }
+  updateStats();
+  messageEl.className = 'message';
+  messageEl.textContent = `Repaid $${payment} toward your loan.`;
+};
+
+function showAlert(text, cb){
+  alertText.textContent = text;
+  alertOverlay.classList.remove('hidden');
+  alertOk.onclick = ()=>{ alertOverlay.classList.add('hidden'); if(cb) cb(); };
+}
+
+document.getElementById('betDown').onclick = ()=>{
+  if(spinning) return;
+  sfx.click();
+  bet = Math.max(1, bet-1);
+  updateStats();
+};
+document.getElementById('betUp').onclick = ()=>{
+  if(spinning) return;
+  sfx.click();
+  bet = Math.min(MAX_BET, bet+1);
+  updateStats();
+};
+
+document.getElementById('menuNewGame').onclick = ()=>{
+  if(spinning) return;
+  sfx.click();
+  nameOverlay.classList.remove('hidden');
+};
+document.getElementById('menuAbout').onclick = ()=>{
+  if(spinning) return;
+  sfx.click();
+  showAlert("MacBandit (2026 remake)\nA tribute to Dan Jacoby's\n1989 Mac OS classic.");
+};
+
+const MODELS = [
+  {id:'se30',   name:'Macintosh SE/30',      menu:'SE/30'},
+  {id:'iici',   name:'Macintosh IIci',       menu:'IIci'},
+  {id:'lciii',  name:'Macintosh LC III',     menu:'LC III'},
+  {id:'quadra', name:'Macintosh Quadra 700', menu:'Quadra 700'},
+];
+let modelIdx = 0;
+const macCase = document.getElementById('macCase');
+const modelLabel = document.getElementById('modelLabel');
+const modelMenuLabel = document.getElementById('modelMenuLabel');
+
+document.getElementById('menuModel').onclick = ()=>{
+  if(spinning) return;
+  sfx.click();
+  modelIdx = (modelIdx+1) % MODELS.length;
+  const m = MODELS[modelIdx];
+  macCase.className = 'case ' + m.id;
+  modelLabel.textContent = m.name;
+  modelMenuLabel.textContent = m.menu;
+};
+
+document.getElementById('nameOk').onclick = ()=>{
+  const v = document.getElementById('nameInput').value.trim();
+  sfx.newGame();
+  playerName = v || "Player";
+  cash = 100;
+  bet = 5;
+  loanBalance = 0;
+  loanRate = 0;
+  spinsSinceCharge = 0;
+  updateStats();
+  messageEl.className = 'message';
+  messageEl.textContent = "Pull the handle to play.";
+  nameOverlay.classList.add('hidden');
+};
+
+function randSymbolIndex(){ return Math.floor(Math.random()*SYMBOLS.length); }
+
+function spinReel(el, finalIndex, duration, delay, reelIndex){
+  return new Promise(resolve=>{
+    setTimeout(()=>{
+      const totalSymbols = SYMBOLS.length * REEL_COPIES;
+      // land on a copy near the end so it always scrolls downward-looking distance
+      const targetCopy = REEL_COPIES - 2;
+      const targetRow = targetCopy*SYMBOLS.length + finalIndex;
+      const targetY = -(targetRow * SYMBOL_H);
+      el.style.transition = `top ${duration}ms cubic-bezier(.12,.85,.15,1)`;
+      el.style.top = targetY+'px';
+      setTimeout(()=>{
+        // snap back to an equivalent early position so strip never runs out
+        el.style.transition = 'none';
+        el.style.top = -(finalIndex*SYMBOL_H)+'px';
+        sfx.reelStop(reelIndex);
+        resolve();
+      }, duration+30);
+    }, delay);
+  });
+}
+
+function evaluate(res){
+  const [a,b,c] = res;
+  if(a===b && b===c){
+    const sym = SYMBOLS[a];
+    const table = {diamond:50, bell:20, seven:15, lemon:8, cherry:5, grape:10};
+    return {mult: table[sym] || 5, kind:'triple', sym};
+  }
+  const cherries = res.filter(x=>SYMBOLS[x]==="cherry").length;
+  if(cherries===2) return {mult:2, kind:'cherry2'};
+  return {mult:0, kind:'none'};
+}
+
+// --- Three sevens: confetti and a big word ---
+const PARTY_MS = 4800;
+const partyEl = document.getElementById('party');
+let partyRun = 0;
+function endParty(){ partyRun++; partyEl.classList.add('hidden'); jackpotWon = 0; showJackpot(); }
+function celebrate(winnings){
+  const run = ++partyRun, cv = partyEl.querySelector('canvas'), c = cv.getContext('2d');
+  document.getElementById('partyWin').textContent = `7 7 7 — you win $${winnings.toLocaleString('en-US')}!`;
+  partyEl.classList.add('hidden'); void partyEl.offsetWidth; partyEl.classList.remove('hidden');
+  const W = cv.width = innerWidth, H = cv.height = innerHeight, rnd = (a,b)=>a+Math.random()*(b-a);
+  const colors = ['#e6194b','#ffd22e','#3cb44b','#4363d8','#f58231','#b44be1','#42d4f4','#ffffff'];
+  const bits = matchMedia('(prefers-reduced-motion:reduce)').matches ? [] : Array.from({length: Math.min(260, 110 + W/6)}, ()=>({
+    x:rnd(0,W), y:rnd(-H*1.1,-10), w:rnd(6,12), h:rnd(8,16), v:rnd(H*.32,H*.6), sway:rnd(10,45), f:rnd(1,3), a:rnd(0,6), s:rnd(-7,7), c:colors[Math.random()*colors.length|0]}));
+  const t0 = performance.now();
+  (function frame(now){
+    if(run !== partyRun) return;
+    const t = (now - t0)/1000;
+    if(t*1000 > PARTY_MS){ endParty(); return; }
+    c.clearRect(0,0,W,H);
+    c.globalAlpha = Math.min(1, (PARTY_MS/1000 - t)/.6);
+    for(const b of bits){
+      c.save();
+      c.translate(b.x + Math.sin(t*b.f + b.a)*b.sway, b.y + b.v*t);
+      c.rotate(b.a + b.s*t);
+      c.scale(1, Math.cos(t*b.f*3 + b.a));           // flutter
+      c.fillStyle = b.c; c.fillRect(-b.w/2,-b.h/2,b.w,b.h);
+      c.strokeStyle = 'rgba(0,0,0,.35)'; c.strokeRect(-b.w/2,-b.h/2,b.w,b.h);
+      c.restore();
+    }
+    requestAnimationFrame(frame);
+  })(t0);
+}
+
+// --- Odds ---
+// Every spin is three random symbols, which wins 21 times in 216. A bigger bet also gets a chance at a lucky spin, which
+// always wins (mostly two cherries): none at $1, up to LUCK_MAX at the top bet. At $25 that nearly doubles the wins.
+const LUCK_MAX = 0.095;
+const LUCKY = [['cherry2',70],['cherry',12],['lemon',8],['grape',4],['seven',3],['bell',2],['diamond',1]];     // out of 100
+const luck = b => LUCK_MAX * (b - 1) / (MAX_BET - 1);
+const winChance = b => luck(b) + (1 - luck(b)) * 21 / 216;
+function spinResult(b){
+  if(Math.random() >= luck(b)) return [randSymbolIndex(), randSymbolIndex(), randSymbolIndex()];
+  let n = Math.random() * 100;
+  const what = LUCKY.find(([,w]) => (n -= w) < 0)[0];
+  if(what !== 'cherry2') return Array(3).fill(SYMBOLS.indexOf(what));
+  const out = Array(3).fill(SYMBOLS.indexOf('cherry'));
+  let other; do other = randSymbolIndex(); while(SYMBOLS[other] === 'cherry');
+  out[Math.floor(Math.random() * 3)] = other;
+  return out;
+}
+
+async function pull(){
+  if(spinning) return;
+  endParty();
+  if(cash < bet){
+    showAlert("Not enough cash to bet.\nStart a New Game from the\nGame menu.");
+    return;
+  }
+  spinning = true;
+  sfx.lever();
+  cash -= bet;
+  growJackpot(bet);
+  updateStats();
+  messageEl.textContent = "Spinning…";
+  messageEl.className = 'message';
+
+  lever.classList.add('pulled');
+  setTimeout(()=>lever.classList.remove('pulled'), 220);
+
+  const results = spinResult(bet);
+  const strips = [document.getElementById('strip0'), document.getElementById('strip1'), document.getElementById('strip2')];
+
+  await Promise.all([
+    spinReel(strips[0], results[0], 700, 0, 0),
+    spinReel(strips[1], results[1], 950, 120, 1),
+    spinReel(strips[2], results[2], 1200, 240, 2),
+  ]);
+
+  const outcome = evaluate(results);
+  let party = false;
+  if(outcome.mult > 0){
+    const winnings = outcome.sym==="seven" && outcome.kind==='triple' ? winJackpot() : outcome.mult * bet;
+    cash += winnings;
+    updateStats();
+    if(outcome.kind==='triple' && ["diamond","bell","seven"].includes(outcome.sym)){
+      if(outcome.sym==="seven"){ sfx.bell(36); sfx.alarm(); celebrate(winnings); party = true; }
+      else { sfx.bell(); sfx.jackpot(); }
+      messageEl.className = 'message jackpot';
+      messageEl.innerHTML = `JACKPOT! ${icon(outcome.sym).repeat(3)} — you win $${winnings.toLocaleString('en-US')}!`;
+    } else {
+      sfx.win();
+      messageEl.className = 'message';
+      messageEl.textContent = `You win $${winnings.toLocaleString('en-US')}!`;
+    }
+  } else {
+    sfx.lose();
+    messageEl.className = 'message';
+    messageEl.textContent = "No match. Try again.";
+  }
+
+  let interestNotice = null;
+  if(loanBalance > 0){
+    spinsSinceCharge++;
+    if(spinsSinceCharge >= CHARGE_EVERY){
+      loanRate = rollRate(); // rate floats each charge period
+      const interest = Math.max(1, Math.round(loanBalance * loanRate));
+      loanBalance += interest;
+      spinsSinceCharge = 0;
+      interestNotice = `Loan interest charged: $${interest} at ${(loanRate*100).toFixed(1)}% (variable). New balance: $${Math.round(loanBalance)}.`;
+    }
+  }
+  updateStats();
+
+  if(interestNotice){
+    setTimeout(()=>{ sfx.interest(); showAlert(interestNotice); }, party ? PARTY_MS : 300);
+  }
+
+  if(cash <= 0){
+    setTimeout(()=>{
+      showAlert("You're out of cash!\nSelect Game ▸ New Game\nto play again.");
+    }, interestNotice ? 600 : 300);
+  }
+
+  spinning = false;
+}
+
+// --- Drag-to-pull lever ---
+const LEVER_MAX = 76;     // px, matches the track's travel distance
+const TRIGGER_AT = 58;    // px of downward drag needed to trigger a spin
+let dragStartY = 0;
+let dragging = false;
+let leverTriggered = false;
+
+function setLeverPos(px){
+  lever.style.top = Math.max(0, Math.min(LEVER_MAX, px)) + 'px';
+}
+
+lever.addEventListener('pointerdown', (e)=>{
+  if(spinning) return;
+  dragging = true;
+  leverTriggered = false;
+  dragStartY = e.clientY;
+  lever.classList.add('dragging');
+  lever.setPointerCapture(e.pointerId);
+});
+
+lever.addEventListener('pointermove', (e)=>{
+  if(!dragging) return;
+  const delta = e.clientY - dragStartY;
+  setLeverPos(delta);
+  if(delta >= TRIGGER_AT && !leverTriggered){
+    leverTriggered = true;
+  }
+});
+
+function releaseLever(){
+  if(!dragging) return;
+  dragging = false;
+  lever.classList.remove('dragging');
+  setLeverPos(LEVER_MAX);
+  setTimeout(()=>{ setLeverPos(0); }, 90);
+  if(leverTriggered){
+    suppressClick = true;
+    pull();
+  }
+}
+
+let suppressClick = false;
+lever.addEventListener('pointerup', releaseLever);
+lever.addEventListener('pointercancel', releaseLever);
+
+// simple click/tap fallback for accessibility (no drag distance needed)
+lever.addEventListener('click', ()=>{
+  if(suppressClick){ suppressClick = false; return; }
+  if(spinning || dragging) return;
+  setLeverPos(LEVER_MAX);
+  setTimeout(()=>setLeverPos(0), 150);
+  pull();
+});
+
+updateStats();
+
+// Fit the whole Mac on small screens (phones, small windows)
+const fitCase = document.querySelector('.case');
+const nameBox = document.getElementById('nameInput');
+function fitScreen(){
+  if (document.activeElement === nameBox && matchMedia('(pointer:coarse)').matches) return;   // the phone's keyboard is up
+  fitCase.style.zoom = 1;
+  const z = Math.min(1, (innerWidth - 16) / fitCase.offsetWidth, (innerHeight - 16) / fitCase.offsetHeight);
+  fitCase.style.zoom = z;
+  // iPhones zoom in on a text box with letters under 16px, and stay zoomed in
+  if (matchMedia('(pointer:coarse)').matches) nameBox.style.fontSize = Math.ceil(16 / (fitCase.contains(nameBox) ? z : 1)) + 'px';
+}
+if (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1))
+  document.querySelector('meta[name=viewport]').content += ', maximum-scale=1';                // (you can still pinch to zoom)
+addEventListener('resize', fitScreen);
+nameBox.addEventListener('blur', () => setTimeout(() => { scrollTo(0, 0); fitScreen(); }, 300));
+document.getElementById('nameOk').addEventListener('click', () => nameBox.blur());             // puts the keyboard away
+nameBox.addEventListener('focus', () => {                                                      // tap it and just type
+  if (nameBox.value.trim() === 'Player') nameBox.value = '';
+  else nameBox.select();                                                                      // (a name from the last game: typing replaces it)
+});
+nameBox.addEventListener('keydown', e => { if (e.key === 'Enter') document.getElementById('nameOk').click(); });
+fitScreen();
+
+// On the web: pick up a newer version by itself, when the page opens and whenever you come back to it.
+// It never interrupts a game: then it waits for the next New Game. (A downloaded copy doesn't do this.)
+let newVersion = 0;
+function getNewVersion(){
+  try { if (sessionStorage.getItem('updatedTo') === String(newVersion)) return false; sessionStorage.setItem('updatedTo', newVersion); }
+  catch (e) { return false; }
+  location.replace(location.pathname + '?' + newVersion);
+  return true;
+}
+async function checkVersion(){
+  if (!/^https?:$/.test(location.protocol) || document.hidden) return;
+  try {
+    const r = await fetch(location.pathname + '?check=' + Date.now(), {method:'HEAD', cache:'no-store'});
+    const there = Date.parse(r.headers.get('Last-Modified')), here = Date.parse(document.lastModified);
+    if (!r.ok || !(there > here + 2000)) return;
+    newVersion = there;
+    if (!nameOverlay.classList.contains('hidden') && document.activeElement !== nameBox) getNewVersion();
+  } catch (e) {}                                    // (offline: play on)
+}
+document.addEventListener('visibilitychange', checkVersion);
+addEventListener('pageshow', checkVersion);
+document.getElementById('menuNewGame').addEventListener('click', () => { if (newVersion && !spinning) getNewVersion(); });
+</script>
+</body>
+</html>

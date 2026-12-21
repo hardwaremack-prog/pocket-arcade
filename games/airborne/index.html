@@ -1,0 +1,783 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>Airborne! — 1984 Macintosh tribute remake</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;font-family:Geneva,"Helvetica Neue",Verdana,sans-serif;
+    background-color:#fff;
+    background-image:linear-gradient(45deg,#000 25%,transparent 25%,transparent 75%,#000 75%),
+                     linear-gradient(45deg,#000 25%,transparent 25%,transparent 75%,#000 75%);
+    background-size:4px 4px;background-position:0 0,2px 2px;
+    -webkit-user-select:none;user-select:none;}
+  #menubar{position:fixed;top:0;left:0;right:0;height:22px;background:#fff;border-bottom:1px solid #000;
+    display:flex;align-items:center;font-weight:bold;font-size:13px;z-index:10;}
+  #menubar .logo{padding:0 14px 0 12px;font-size:14px}
+  .menu{position:relative;padding:3px 10px;cursor:default}
+  .menu.open{background:#000;color:#fff}
+  .drop{display:none;position:absolute;top:21px;left:0;background:#fff;color:#000;border:1px solid #000;
+    box-shadow:2px 2px 0 #000;min-width:190px;padding:2px 0;font-weight:bold}
+  .menu.open .drop{display:block}
+  .drop div{padding:3px 16px;display:flex;justify-content:space-between;gap:20px}
+  .drop div:hover{background:#000;color:#fff}
+  .drop hr{border:0;border-top:1px dotted #000;margin:2px 0}
+  #clock{margin-left:auto;padding-right:12px;font-weight:bold}
+  #win{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:#fff;border:1px solid #000;
+    box-shadow:2px 2px 0 #000;margin-top:11px}
+  #title{height:18px;border-bottom:1px solid #000;position:relative;display:flex;align-items:center;justify-content:center;
+    background:repeating-linear-gradient(#fff 0 2px,#000 2px 3px);background-clip:content-box;padding:2px 2px}
+  #title span{background:#fff;padding:0 8px;font-weight:bold;font-size:13px;line-height:16px}
+  #title .close{position:absolute;left:8px;top:4px;width:11px;height:11px;border:1px solid #000;background:#fff;
+    box-shadow:0 0 0 1px #fff}
+  canvas{display:block;cursor:crosshair;touch-action:none}
+  #dlg{display:none;position:fixed;inset:0;z-index:20;align-items:center;justify-content:center}
+  #dlg.show{display:flex}
+  #dlg .box{background:#fff;border:1px solid #000;outline:3px solid #fff;box-shadow:0 0 0 4px #000,6px 6px 0 4px #000;
+    padding:18px 22px;max-width:440px;font-size:13px;line-height:1.45}
+  #dlg h2{margin:0 0 8px;font-size:16px}
+  #dlg button{font:bold 13px Geneva,sans-serif;background:#fff;border:1px solid #000;border-radius:8px;padding:4px 22px;
+    box-shadow:0 0 0 3px #fff,0 0 0 4px #000;margin-top:12px;float:right;cursor:pointer}
+  #dlg button:active{background:#000;color:#fff}
+  kbd{border:1px solid #000;border-radius:3px;padding:0 4px;font:bold 11px monospace}
+</style>
+</head>
+<body>
+<div id="menubar">
+  <span class="logo">✦</span>
+  <div class="menu">File<div class="drop"><div data-a="new">New Game<span>N</span></div><div data-a="pause">Pause / Resume<span>P</span></div></div></div>
+  <div class="menu">Game<div class="drop"><div data-a="new">New Game<span>N</span></div><hr><div data-a="reset">Reset High Score</div></div></div>
+  <div class="menu">Sound<div class="drop"><div data-a="sound" id="sndItem">✓ Sound On<span>M</span></div></div></div>
+  <div class="menu">Help<div class="drop"><div data-a="help">How to Play…</div><div data-a="about">About Airborne!…</div></div></div>
+  <span id="clock"></span>
+</div>
+
+<div id="win">
+  <div id="title"><div class="close"></div><span>Airborne!</span></div>
+  <canvas id="c"></canvas>
+</div>
+
+<div id="dlg"><div class="box"><div id="dlgBody"></div><button id="dlgOk">OK</button><div style="clear:both"></div></div></div>
+
+<script>
+"use strict";
+/* ============================================================
+   AIRBORNE!  —  a tribute remake of the 1984 Macintosh classic
+   Original code & pixel art. One self-contained file, no assets.
+   ============================================================ */
+const W = 512, H = 320, GY = 300, GX = 256, PIVY = 288;
+const cvs = document.getElementById('c'), ctx = cvs.getContext('2d');
+cvs.width = W; cvs.height = H;
+
+/* ---------- helpers ---------- */
+const rnd = (a, b) => a + Math.random() * (b - a);
+const ri = (a, b) => Math.floor(rnd(a, b + 1));
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+function mk(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+
+/* ---------- HD rendering: game logic stays 512x320, drawing happens at full screen resolution ---------- */
+let K = 1;                      // device pixels per game pixel
+
+// fine 1-bit patterns, one device pixel per dot (reads as a smooth gray, like a real Mac screen up close)
+const PAT_TILES = [
+  [], [[0,0],[2,2]], [[0,0],[1,1],[2,0],[3,1],[0,2],[1,3],[2,2],[3,3]],
+  [[0,0],[1,0],[2,0],[3,0],[1,1],[3,1],[0,2],[1,2],[2,2],[3,2],[1,3],[3,3]]];
+function pattern(level, g = ctx, inUserSpace = true) {
+  const t = mk(4, 4), x = t.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, 4, 4); x.fillStyle = '#000';
+  for (const [i, j] of PAT_TILES[level]) x.fillRect(i, j, 1, 1);
+  const p = g.createPattern(t, 'repeat');
+  if (inUserSpace && p.setTransform) p.setTransform(new DOMMatrix().scale(1 / K));
+  return p;
+}
+function patRect(x, y, w, h, level) { ctx.save(); ctx.fillStyle = pattern(level); ctx.fillRect(x, y, w, h); ctx.restore(); }
+
+/* ---------- background (rebuilt at device resolution whenever the window resizes) ---------- */
+let BG = mk(W, H);
+function buildBG() {
+  BG = mk(Math.round(W * K), Math.round(H * K));
+  const g = BG.getContext('2d');
+  g.fillStyle = '#fff'; g.fillRect(0, 0, BG.width, BG.height);
+  g.setTransform(K, 0, 0, K, 0, 0);
+  const pat = lv => { const p = pattern(lv, g); return p; };
+  // clouds: union of puffs, outlined, with soft patterned undersides
+  const clouds = [[60, 70, 50], [190, 45, 36], [330, 85, 58], [450, 50, 40]];
+  for (const [cx, cy, s] of clouds) {
+    const puffs = [];
+    for (let i = 0; i < 7; i++) { const f = i / 6 - 0.5; puffs.push([cx + f * s * 1.6, cy + Math.abs(f) * s * 0.18 - (i % 2) * s * 0.08, s * (0.28 - Math.abs(f) * 0.18 + 0.06)]); }
+    const path = () => { g.beginPath(); for (const [x, y, r] of puffs) { g.moveTo(x + r, y); g.arc(x, y, r, 0, Math.PI * 2); } g.rect(cx - s * 0.8, cy, s * 1.6, s * 0.2); };
+    g.lineWidth = 2.2; g.strokeStyle = '#000'; path(); g.stroke();
+    g.fillStyle = '#fff'; path(); g.fill();
+    g.save(); path(); g.clip(); g.fillStyle = pat(1); g.fillRect(cx - s, cy + s * 0.06, s * 2, s); g.restore();
+  }
+  // far hills
+  const hill = x => GY - (22 + Math.sin(x / 47) * 9 + Math.sin(x / 19 + 1) * 4 + Math.sin(x / 7) * 1.2);
+  g.beginPath(); g.moveTo(0, GY); for (let x = 0; x <= W; x += 0.5) g.lineTo(x, hill(x)); g.lineTo(W, GY); g.closePath();
+  g.fillStyle = pat(1); g.fill();
+  g.beginPath(); for (let x = 0; x <= W; x += 0.5) x ? g.lineTo(x, hill(x)) : g.moveTo(x, hill(x));
+  g.lineWidth = 1; g.strokeStyle = '#000'; g.stroke();
+  // pine trees
+  g.fillStyle = '#000';
+  for (const tx of [30, 44, 118, 150, 168, 360, 380, 420, 470, 492]) {
+    g.beginPath(); g.moveTo(tx, GY - 13); g.lineTo(tx - 4.5, GY - 6); g.lineTo(tx - 2.5, GY - 6); g.lineTo(tx - 5.5, GY - 2.5); g.lineTo(tx + 5.5, GY - 2.5); g.lineTo(tx + 2.5, GY - 6); g.lineTo(tx + 4.5, GY - 6); g.closePath(); g.fill();
+    g.fillRect(tx - 0.6, GY - 3, 1.2, 3);
+  }
+  // ground
+  g.fillStyle = pat(2); g.fillRect(0, GY, W, H - GY);
+  g.fillStyle = '#fff'; g.fillRect(0, GY + 0.8, W, 1.2);
+  g.fillStyle = '#000'; g.fillRect(0, GY, W, 0.9);
+}
+
+/* ---------- high-res vector artwork (black & white, Mac style) ---------- */
+function stk(w) { ctx.lineWidth = w; ctx.strokeStyle = '#000'; ctx.lineJoin = 'round'; ctx.lineCap = 'round'; }
+function drawHeli(x, y, dir, t) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(dir, 1); ctx.fillStyle = '#000';
+  // main rotor (spinning blur)
+  const sp = Math.abs(Math.sin(t * 0.9));
+  ctx.fillRect(-2 - 10 * sp, -6.8, 4 + 20 * sp, 0.9); ctx.fillRect(-0.6, -6.6, 1.2, 2.4);
+  // tail boom + fin
+  ctx.beginPath(); ctx.moveTo(-3, -2.2); ctx.lineTo(-11.5, -1.4); ctx.lineTo(-11.5, 0); ctx.lineTo(-3, 1.4); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(-12.4, -4.2); ctx.lineTo(-10.6, -4.2); ctx.lineTo(-9.8, 0); ctx.lineTo(-12.4, 0.6); ctx.closePath(); ctx.fill();
+  // tail rotor
+  ctx.save(); ctx.translate(-11.3, -1); ctx.rotate(t * 1.3); stk(0.6); ctx.beginPath(); ctx.moveTo(-2.2, 0); ctx.lineTo(2.2, 0); ctx.stroke(); ctx.restore();
+  // body
+  ctx.beginPath(); ctx.ellipse(2.2, -0.4, 7.4, 3.9, 0, 0, Math.PI * 2); ctx.fill();
+  // canopy glass
+  ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo(4.2, -3.2); ctx.quadraticCurveTo(9.4, -3, 9.3, 0.2); ctx.lineTo(4.4, 0.2); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#000'; ctx.fillRect(6.4, -3.1, 0.6, 3.3);
+  // door window
+  ctx.fillStyle = '#fff'; ctx.fillRect(-0.8, -2, 3, 1.8); ctx.fillStyle = '#000';
+  // skids
+  stk(0.8); ctx.beginPath(); ctx.moveTo(-0.5, 3); ctx.lineTo(-1.2, 4.8); ctx.moveTo(5, 3); ctx.lineTo(5.6, 4.8);
+  ctx.moveTo(-4, 4.8); ctx.lineTo(8, 4.8); ctx.quadraticCurveTo(9.6, 4.8, 9.8, 3.6); ctx.stroke();
+  ctx.restore();
+}
+function drawJet(x, y, dir) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(dir, 1); ctx.fillStyle = '#000';
+  // fuselage
+  ctx.beginPath(); ctx.moveTo(14.5, 0.6); ctx.quadraticCurveTo(10, -2.2, 3, -2); ctx.lineTo(-12, -1.4); ctx.lineTo(-13.5, -0.6);
+  ctx.lineTo(-13.5, 1.6); ctx.lineTo(-11, 2); ctx.lineTo(9, 2.2); ctx.quadraticCurveTo(13, 2, 14.5, 0.6); ctx.closePath(); ctx.fill();
+  // tail fin
+  ctx.beginPath(); ctx.moveTo(-13.5, -0.8); ctx.lineTo(-13.2, -5.6); ctx.lineTo(-11.2, -5.6); ctx.lineTo(-7.5, -1.2); ctx.closePath(); ctx.fill();
+  // swept wing (far side, patterned) and near wing
+  ctx.fillStyle = pattern(2); ctx.beginPath(); ctx.moveTo(0, -1.6); ctx.lineTo(-5, -4.6); ctx.lineTo(-7, -4.6); ctx.lineTo(-4, -1.4); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#000'; ctx.beginPath(); ctx.moveTo(2.5, 1.2); ctx.lineTo(-6, 5.6); ctx.lineTo(-8.4, 5.6); ctx.lineTo(-4, 1.2); ctx.closePath(); ctx.fill();
+  // canopy + intake
+  ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.ellipse(7.4, -1.5, 2.8, 1.1, -0.08, 0, Math.PI * 2); ctx.fill();
+  ctx.fillRect(1, 0, 3, 0.8);
+  // afterburner flicker
+  ctx.fillStyle = '#000'; if (frame % 4 < 2) { ctx.beginPath(); ctx.moveTo(-13.5, -0.2); ctx.lineTo(-16.5, 0.5); ctx.lineTo(-13.5, 1.2); ctx.fill(); }
+  ctx.restore();
+}
+function drawTank(x, dir, moving) {
+  ctx.save(); ctx.translate(x, GY); ctx.scale(dir, 1); ctx.fillStyle = '#000';
+  // barrel & turret
+  ctx.fillRect(1, -7.2, 13, 1.5); ctx.fillRect(12.4, -7.6, 2, 2.3);
+  ctx.beginPath(); ctx.moveTo(-7, -4.6); ctx.lineTo(-5, -8.4); ctx.lineTo(3, -8.4); ctx.lineTo(5, -4.6); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#fff'; ctx.fillRect(-3, -7.4, 1.6, 0.9); ctx.fillStyle = '#000';
+  // hull
+  ctx.beginPath(); ctx.moveTo(-12, -4.8); ctx.lineTo(11, -4.8); ctx.lineTo(13, -3.2); ctx.lineTo(-13, -3.2); ctx.closePath(); ctx.fill();
+  // tracks
+  ctx.beginPath(); ctx.roundRect ? ctx.roundRect(-13, -3.6, 26, 3.6, 1.8) : ctx.rect(-13, -3.6, 26, 3.6); ctx.fill();
+  ctx.fillStyle = '#fff';
+  const off = moving ? (frame * 0.32) % 4 : 0;
+  for (let i = -12 + off; i < 12; i += 4) ctx.fillRect(i, -3.6, 1.2, 0.5);
+  for (let i = -9; i <= 9; i += 4.5) { ctx.beginPath(); ctx.arc(i, -1.8, 1.25, 0, Math.PI * 2); ctx.fill(); }
+  ctx.fillStyle = '#000';
+  for (let i = -9; i <= 9; i += 4.5) { ctx.beginPath(); ctx.arc(i, -1.8, 0.45, 0, Math.PI * 2); ctx.fill(); }
+  ctx.restore();
+}
+function drawMan(x, y, pose) { // y = feet. pose: 'stand' | 'walk' | 'chute' | 'flail'
+  ctx.save(); ctx.translate(x, y); stk(0.85); ctx.fillStyle = '#000';
+  ctx.beginPath(); ctx.arc(0, -7.1, 1.15, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(0, -6); ctx.lineTo(0, -2.8);
+  if (pose === 'flail') { ctx.moveTo(-2.4, -6.8); ctx.lineTo(0, -5.2); ctx.lineTo(2.4, -6.8); ctx.moveTo(-2, 0); ctx.lineTo(0, -2.8); ctx.lineTo(2, -0.4); }
+  else if (pose === 'chute') { ctx.moveTo(-1.8, -7.4); ctx.lineTo(0, -5.3); ctx.lineTo(1.8, -7.4); ctx.moveTo(-1, 0); ctx.lineTo(0, -2.8); ctx.lineTo(1, 0); }
+  else if (pose === 'walk') { const k = Math.sin(frame * 0.4) * 1.4; ctx.moveTo(-1.4, -3.4); ctx.lineTo(0, -5.2); ctx.lineTo(1.4, -3.6); ctx.moveTo(-k, 0); ctx.lineTo(0, -2.8); ctx.lineTo(k, 0); }
+  else { ctx.moveTo(-1.6, -3.2); ctx.lineTo(0, -5.3); ctx.lineTo(1.6, -3.2); ctx.moveTo(-1.1, 0); ctx.lineTo(0, -2.8); ctx.lineTo(1.1, 0); }
+  ctx.stroke(); ctx.restore();
+}
+function drawChute(x, y) {
+  ctx.save(); ctx.translate(x, y);
+  ctx.beginPath(); ctx.moveTo(-6.4, -12.6); ctx.bezierCurveTo(-6.4, -18.4, 6.4, -18.4, 6.4, -12.6);
+  for (let i = 0; i < 4; i++) ctx.quadraticCurveTo(6.4 - i * 3.2 - 1.6, -13.8, 6.4 - (i + 1) * 3.2, -12.6);
+  ctx.closePath(); ctx.fillStyle = '#fff'; ctx.fill(); stk(0.9); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(-1.6, -12.9); ctx.quadraticCurveTo(-1.8, -16.4, 0, -16.9); ctx.moveTo(1.6, -12.9); ctx.quadraticCurveTo(1.8, -16.4, 0, -16.9); stk(0.5); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(-6.2, -12.6); ctx.lineTo(-1.6, -7.6); ctx.moveTo(6.2, -12.6); ctx.lineTo(1.6, -7.6); ctx.moveTo(-1.6, -12.9); ctx.lineTo(-0.6, -8); ctx.moveTo(1.6, -12.9); ctx.lineTo(0.6, -8); stk(0.35); ctx.stroke();
+  ctx.restore();
+}
+function drawBomb(b) {
+  ctx.save(); ctx.translate(b.x, b.y + 1); ctx.rotate(Math.atan2(b.vy, b.vx) - Math.PI / 2); ctx.fillStyle = '#000';
+  ctx.beginPath(); ctx.ellipse(0, 0.6, 1.6, 2.9, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(-2, -3.6); ctx.lineTo(2, -3.6); ctx.lineTo(0.8, -1.6); ctx.lineTo(-0.8, -1.6); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#fff'; ctx.fillRect(-1.6, -0.2, 3.2, 0.5);
+  ctx.restore();
+}
+function drawSplat(x) {
+  ctx.fillStyle = '#000';
+  for (const [dx, rx, ry] of [[-2.6, 2.2, 0.8], [0.8, 3, 1.1], [3.6, 1.4, 0.6], [-4.6, 0.7, 0.5], [5.4, 0.6, 0.5]]) { ctx.beginPath(); ctx.ellipse(x + dx, GY - 0.6, rx, ry, 0, 0, Math.PI * 2); ctx.fill(); }
+}
+
+/* bunker, drawn as smooth shapes */
+function drawBunker() {
+  const cx = GX, cy = GY - 3, r = 13;
+  ctx.save();
+  ctx.beginPath(); ctx.arc(cx, cy, r, Math.PI, 0); ctx.closePath();
+  ctx.fillStyle = pattern(2); ctx.fill();
+  ctx.lineWidth = 1.6; ctx.strokeStyle = '#000'; ctx.stroke();
+  ctx.beginPath(); ctx.arc(cx, cy, r - 3.5, Math.PI, 0); ctx.closePath(); ctx.fillStyle = '#fff'; ctx.fill();
+  ctx.lineWidth = 0.8; ctx.stroke();
+  ctx.fillStyle = '#000'; ctx.fillRect(GX - 22, GY - 5, 44, 5);
+  ctx.fillStyle = '#fff'; for (let x = GX - 20; x < GX + 20; x += 4) ctx.fillRect(x, GY - 3, 2, 1);
+  ctx.restore(); ctx.fillStyle = '#000';
+}
+
+/* ---------- text (smooth, full resolution) ---------- */
+function text(str, x, y, size = 11, align = 'left', weight = 'bold', inv = false) {
+  ctx.save();
+  ctx.font = `${weight} ${size}px Geneva, Verdana, "DejaVu Sans", sans-serif`;
+  ctx.textAlign = align; ctx.textBaseline = 'top'; ctx.fillStyle = inv ? '#fff' : '#000';
+  ctx.fillText(str, x, y + 1);
+  const w = ctx.measureText(str).width; ctx.restore(); return w;
+}
+function dialogBox(x, y, w, h) {
+  ctx.fillStyle = '#000'; ctx.fillRect(x + 3, y + 3, w, h);
+  ctx.fillRect(x, y, w, h); ctx.fillStyle = '#fff'; ctx.fillRect(x + 1, y + 1, w - 2, h - 2);
+  ctx.fillStyle = '#000'; ctx.fillRect(x + 3, y + 3, w - 6, h - 6);
+  ctx.fillStyle = '#fff'; ctx.fillRect(x + 5, y + 5, w - 10, h - 10); ctx.fillStyle = '#000';
+}
+
+/* ---------- sound (synthesized, no samples) ---------- */
+let AC = null, soundOn = true, noiseBuf = null;
+function ac() {
+  if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { AC = null; } }
+  if (AC && AC.state === 'suspended') AC.resume();
+  if (AC && !noiseBuf) {
+    noiseBuf = AC.createBuffer(1, AC.sampleRate * 2, AC.sampleRate);
+    const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  }
+  return AC;
+}
+function noise(dur, f1, f2, vol, type = 'lowpass') {
+  const a = soundOn && ac(); if (!a) return;
+  const t = a.currentTime, s = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain();
+  s.buffer = noiseBuf; s.loop = true; f.type = type; f.frequency.setValueAtTime(f1, t);
+  f.frequency.exponentialRampToValueAtTime(Math.max(30, f2), t + dur);
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0008, t + dur);
+  s.connect(f); f.connect(g); g.connect(a.destination); s.start(t, Math.random()); s.stop(t + dur + 0.05);
+}
+function tone(f1, f2, dur, type, vol, delay = 0) {
+  const a = soundOn && ac(); if (!a) return;
+  const t = a.currentTime + delay, o = a.createOscillator(), g = a.createGain();
+  o.type = type; o.frequency.setValueAtTime(f1, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f2), t + dur);
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0008, t + dur);
+  o.connect(g); g.connect(a.destination); o.start(t); o.stop(t + dur + 0.05);
+}
+const SFX = {
+  shoot() { noise(0.09, 4000, 600, 0.22); tone(700, 160, 0.07, 'square', 0.05); },
+  boom() { noise(0.7, 1600, 60, 0.55); tone(120, 40, 0.4, 'sine', 0.3); },
+  big() { noise(1.8, 1200, 40, 0.8); tone(90, 25, 1.2, 'sine', 0.5); noise(1.0, 300, 40, 0.4, 'lowpass'); },
+  pop() { tone(500, 900, 0.08, 'triangle', 0.08); },
+  scream() { tone(1400, 500, 0.45, 'sawtooth', 0.04); },
+  splat() { noise(0.15, 600, 100, 0.3); },
+  land() { tone(180, 90, 0.08, 'square', 0.06); },
+  chop() { noise(0.035, 500, 200, 0.07, 'bandpass'); },
+  jet() { noise(1.6, 300, 3000, 0.18, 'bandpass'); },
+  whistle() { tone(2200, 500, 1.1, 'sine', 0.035); },
+  clank() { tone(300, 280, 0.05, 'square', 0.07); noise(0.05, 3000, 1500, 0.1, 'highpass'); },
+  tankfire() { noise(0.25, 900, 100, 0.35); },
+  bonus() { [523, 659, 784, 1047].forEach((f, i) => tone(f, f, 0.12, 'square', 0.06, i * 0.1)); },
+  over() { [392, 330, 262, 196].forEach((f, i) => tone(f, f * 0.98, 0.3, 'square', 0.07, i * 0.28)); },
+  march() { tone(110, 100, 0.05, 'square', 0.05); },
+};
+function say(str) {
+  if (!soundOn || !('speechSynthesis' in window)) return;
+  try { const u = new SpeechSynthesisUtterance(str); u.rate = 0.85; u.pitch = 0.7; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch (e) {}
+}
+
+/* ---------- storage ---------- */
+let hi = 0; try { hi = +localStorage.getItem('airborne_hi') || 0; } catch (e) {}
+function saveHi() { try { localStorage.setItem('airborne_hi', hi); } catch (e) {} }
+
+/* ---------- game state ---------- */
+let S = null, mode = 'title', frame = 0, paused = false;
+const input = { left: false, right: false, fire: false, mouseFire: false, mouseAim: false, mx: GX, my: 100 };
+let gunAng = -Math.PI / 2, fireCD = 0;
+
+function newGame() {
+  S = { score: 0, lives: 3, wave: 0, helis: [], jets: [], troops: [], ground: [], tanks: [], bombs: [], shells: [], bullets: [], parts: [], flashes: [], floaters: [],
+        quota: null, spawnT: 0, banner: 0, dieT: 0, clearT: 0, shots: 0, hits: 0, landedThisWave: 0 };
+  mode = 'play'; paused = false; gunAng = -Math.PI / 2; startWave(1); say('Airborne!');
+}
+function startWave(n) {
+  S.wave = n;
+  S.quota = { heli: 5 + 2 * n, jet: n >= 2 ? n + 1 : 0, tank: n >= 3 ? Math.min(6, n - 1) : 0 };
+  S.spawnT = 40; S.banner = 130; S.landedThisWave = 0;
+}
+function addScore(v, x, y) { S.score += v; if (x !== undefined) S.floaters.push({ x, y, t: 50, s: '' + v }); }
+
+/* ---------- particles ---------- */
+function explode(x, y, n = 28, big = false) {
+  for (let i = 0; i < n; i++) {
+    const a = rnd(0, Math.PI * 2), sp = rnd(0.5, big ? 4 : 2.6);
+    S.parts.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - (big ? 1.5 : 0.6), t: ri(25, big ? 90 : 55), s: Math.random() < 0.25 ? 2 : 1 });
+  }
+  S.flashes.push({ x, y, r: big ? 26 : 12, t: big ? 22 : 12, T: big ? 22 : 12 });
+}
+
+/* ---------- spawning ---------- */
+function spawn() {
+  const q = S.quota, pool = [];
+  for (let i = 0; i < q.heli; i++) pool.push('heli');
+  for (let i = 0; i < q.jet; i++) pool.push('jet');
+  for (let i = 0; i < q.tank; i++) pool.push('tank');
+  if (!pool.length) return false;
+  const type = pool[ri(0, pool.length - 1)], dir = Math.random() < 0.5 ? 1 : -1, w = S.wave;
+  if (type === 'heli') {
+    q.heli--;
+    S.helis.push({ x: dir > 0 ? -30 : W + 30, y: ri(34, 128), vx: dir * (0.7 + 0.12 * w + rnd(0, 0.45)), drops: ri(1, Math.min(4, 1 + Math.ceil(w / 2))),
+                   dropT: ri(30, 110), bob: rnd(0, 6) });
+  } else if (type === 'jet') {
+    q.jet--; SFX.jet();
+    S.jets.push({ x: dir > 0 ? -40 : W + 40, y: ri(26, 80), vx: dir * (2.6 + 0.18 * w), dropped: false, sloppy: rnd(-14, 14) });
+  } else {
+    q.tank--;
+    S.tanks.push({ x: dir > 0 ? -30 : W + 30, dir, hp: 3, fireT: ri(90, 160), stopAt: ri(70, 150), hit: 0 });
+  }
+  return true;
+}
+
+/* ---------- player death ---------- */
+function loseGun() {
+  explode(GX, PIVY, 70, true); explode(GX - 14, GY - 4, 30, true); explode(GX + 14, GY - 4, 30, true);
+  SFX.big(); mode = 'dying'; S.dieT = 160;
+  S.bombs.length = 0; S.shells.length = 0;
+  for (const t of S.tanks) explode(t.x, GY - 5, 20);
+  S.tanks.length = 0; S.ground = S.ground.filter(g => g.state === 'stand' && Math.abs(g.x - GX) > 60);
+}
+
+/* ---------- update ---------- */
+function update() {
+  frame++;
+  if (mode === 'title' || mode === 'over') { if (S) updateParts(); return; }
+  if (paused) return;
+
+  // aim
+  const rate = 0.045;
+  if (input.left) { gunAng -= rate; input.mouseAim = false; }
+  if (input.right) { gunAng += rate; input.mouseAim = false; }
+  if (input.mouseAim) gunAng = Math.atan2(input.my - PIVY, input.mx - GX);
+  if (gunAng > 0 && gunAng < Math.PI / 2) gunAng = -0.03; // pointer below horizon on right
+  if (gunAng >= Math.PI / 2 || gunAng < -Math.PI) gunAng = -Math.PI + 0.03;
+  gunAng = clamp(gunAng, -Math.PI + 0.03, -0.03);
+
+  if (mode === 'play') {
+    if (fireCD > 0) fireCD--;
+    if ((input.fire || input.mouseFire) && fireCD === 0 && S.bullets.length < 7) {
+      const tx = GX + Math.cos(gunAng) * 17, ty = PIVY + Math.sin(gunAng) * 17;
+      S.bullets.push({ x: tx, y: ty, vx: Math.cos(gunAng) * 6.2, vy: Math.sin(gunAng) * 6.2 });
+      fireCD = 9; S.shots++; SFX.shoot();
+      S.recoil = 3;
+    }
+    if (S.banner > 0) S.banner--;
+    else if (--S.spawnT <= 0) { spawn(); S.spawnT = Math.max(38, ri(95, 150) - S.wave * 9); }
+  } else if (mode === 'dying') {
+    if (--S.dieT <= 0) {
+      S.lives--;
+      if (S.lives <= 0) { mode = 'over'; if (S.score > hi) { hi = S.score; saveHi(); } SFX.over(); return; }
+      mode = 'play'; S.banner = 70; gunAng = -Math.PI / 2;
+    }
+  } else if (mode === 'waveclear') {
+    if (--S.clearT <= 0) { mode = 'play'; startWave(S.wave + 1); }
+  }
+  if (S.recoil) S.recoil--;
+
+  // helicopters
+  if (S.helis.length && frame % 7 === 0) SFX.chop();
+  for (const h of S.helis) {
+    h.x += h.vx; h.bob += 0.05;
+    if (h.drops > 0 && --h.dropT <= 0 && h.x > 12 && h.x < W - 12 && Math.abs(h.x - GX) > 34 && mode === 'play') {
+      S.troops.push({ x: Math.round(h.x), y: h.y + 6, vy: 0.4, t: 0, chute: false, cut: false, sway: rnd(0, 6) });
+      h.drops--; h.dropT = ri(28, 90);
+    }
+  }
+  S.helis = S.helis.filter(h => h.x > -40 && h.x < W + 40 && !h.dead);
+
+  // jets
+  for (const j of S.jets) {
+    j.x += j.vx;
+    if (!j.dropped && mode === 'play') {
+      const bvx = j.vx * 0.55, g = 0.045, fall = PIVY - j.y, t = Math.sqrt(2 * fall / g);
+      if (Math.abs(j.x + bvx * t - (GX + j.sloppy)) < Math.abs(j.vx) * 0.7) {
+        S.bombs.push({ x: j.x, y: j.y + 5, vx: bvx, vy: 0 }); j.dropped = true; SFX.whistle();
+      }
+    }
+  }
+  S.jets = S.jets.filter(j => j.x > -50 && j.x < W + 50 && !j.dead);
+
+  // paratroopers
+  for (const p of S.troops) {
+    p.t++; p.sway += 0.06;
+    if (!p.chute && !p.cut) { p.vy += 0.09; if (p.t > 22) { p.chute = true; SFX.pop(); } }
+    else if (p.chute) { p.vy += (0.42 + S.wave * 0.02 - p.vy) * 0.15; p.x += Math.sin(p.sway) * 0.15; }
+    else p.vy = Math.min(p.vy + 0.12, 5);
+    p.y += p.vy;
+    if (p.y >= GY) {
+      p.dead = true;
+      if (p.chute) {
+        const side = p.x < GX ? -1 : 1;
+        let x = clamp(p.x, 4, W - 4);
+        if (Math.abs(x - GX) < 30) x = GX + side * 30;
+        S.ground.push({ x, side, state: 'stand', t: 0 }); SFX.land(); S.landedThisWave++;
+      } else {
+        SFX.splat(); S.parts.push({ splat: true, x: p.x, y: GY - 3, t: 90 });
+        for (const g of S.ground) if (g.state === 'stand' && Math.abs(g.x - p.x) < 6) { g.dead = true; addScore(10, g.x, GY - 16); }
+      }
+    }
+  }
+  S.troops = S.troops.filter(p => !p.dead);
+
+  // ground assault
+  if (mode === 'play') {
+    for (const side of [-1, 1]) {
+      const team = S.ground.filter(g => g.side === side && !g.dead);
+      const marching = team.filter(g => g.state !== 'stand');
+      if (!marching.length && team.length >= 4) {
+        team.sort((a, b) => Math.abs(a.x - GX) - Math.abs(b.x - GX));
+        team.slice(0, 4).forEach((g, i) => { g.state = 'march'; g.slot = i; });
+      }
+    }
+  }
+  const slots = [[22, 0], [26, 0], [17, 6], [12, 12]];
+  let climbing = { '-1': 0, '1': 0 };
+  for (const g of S.ground) {
+    g.t++;
+    if (g.state === 'march') {
+      const [ox, oy] = slots[g.slot], tx = GX + g.side * ox;
+      if (Math.abs(g.x - tx) > 0.6) { g.x += Math.sign(tx - g.x) * 0.45; if (g.t % 16 === 0) SFX.march(); }
+      else if ((g.y || 0) < oy) { g.y = (g.y || 0) + 0.25; g.x = tx; }
+      else { g.state = 'ready'; g.x = tx; g.y = oy; }
+    }
+    if (g.state === 'ready') climbing[g.side]++;
+  }
+  if (mode === 'play') for (const side of [-1, 1]) if (climbing[side] >= 4) { loseGun(); break; }
+  S.ground = S.ground.filter(g => !g.dead);
+
+  // tanks
+  for (const t of S.tanks) {
+    if (t.hit) t.hit--;
+    const dist = Math.abs(t.x - GX);
+    if (dist > t.stopAt) t.x += t.dir * 0.32;
+    else if (mode === 'play' && --t.fireT <= 0) {
+      S.shells.push({ x: t.x + t.dir * 13, y: GY - 7, vx: t.dir * 1.7 }); t.fireT = ri(150, 230) - S.wave * 5; SFX.tankfire();
+    }
+  }
+  // bombs & shells
+  for (const b of S.bombs) {
+    b.vy += 0.045; b.x += b.vx; b.y += b.vy;
+    if (mode === 'play' && Math.abs(b.x - GX) < 14 && b.y > PIVY - 6) { b.dead = true; loseGun(); }
+    else if (b.y >= GY) { b.dead = true; explode(b.x, GY - 2, 18); SFX.boom(); for (const g of S.ground) if (Math.abs(g.x - b.x) < 12) g.dead = true; }
+  }
+  S.bombs = S.bombs.filter(b => !b.dead);
+  for (const s of S.shells) {
+    s.x += s.vx;
+    if (mode === 'play' && Math.abs(s.x - GX) < 18) { s.dead = true; loseGun(); }
+  }
+  S.shells = S.shells.filter(s => !s.dead && s.x > -10 && s.x < W + 10);
+
+  updateBullets();
+  updateParts();
+
+  // wave complete?
+  if (mode === 'play' && S.banner === 0) {
+    const q = S.quota;
+    if (!q.heli && !q.jet && !q.tank && !S.helis.length && !S.jets.length && !S.troops.length && !S.tanks.length && !S.bombs.length && !S.shells.length) {
+      mode = 'waveclear'; S.clearT = 170;
+      S.bonus = 50 * S.wave + (S.landedThisWave === 0 ? 100 * S.wave : 0);
+      S.score += S.bonus; SFX.bonus();
+    }
+  }
+  if (S.score > hi) hi = S.score;
+}
+
+function hitBox(x, y, l, t, r, b) { return x >= l && x <= r && y >= t && y <= b; }
+function updateBullets() {
+  for (const u of S.bullets) {
+    for (let step = 0; step < 3 && !u.dead; step++) {
+      u.x += u.vx / 3; u.y += u.vy / 3;
+      if (u.y >= GY || u.x < -4 || u.x > W + 4 || u.y < -4) { u.dead = true; break; }
+      for (const h of S.helis) if (!h.dead && hitBox(u.x, u.y, h.x - 12, h.y - 5, h.x + 12, h.y + 5)) {
+        h.dead = u.dead = true; explode(h.x, h.y, 34); SFX.boom(); addScore(10, h.x, h.y - 10); S.hits++;
+        // passengers still aboard bail out without chutes
+        break;
+      }
+      if (u.dead) break;
+      for (const j of S.jets) if (!j.dead && hitBox(u.x, u.y, j.x - 14, j.y - 4, j.x + 14, j.y + 4)) {
+        j.dead = u.dead = true; explode(j.x, j.y, 40); SFX.boom(); addScore(25, j.x, j.y - 10); S.hits++; break;
+      }
+      if (u.dead) break;
+      for (const p of S.troops) {
+        if (p.dead) continue;
+        if (p.chute && hitBox(u.x, u.y, p.x - 6, p.y - 16, p.x + 6, p.y - 9)) {
+          p.chute = false; p.cut = true; u.dead = true; SFX.scream(); addScore(5, p.x, p.y - 20); S.hits++;
+          for (let i = 0; i < 8; i++) S.parts.push({ x: p.x + rnd(-6, 6), y: p.y - 12 + rnd(-3, 3), vx: rnd(-0.6, 0.6), vy: rnd(-0.5, 0.3), t: ri(30, 60), s: 1 });
+          break;
+        }
+        if (hitBox(u.x, u.y, p.x - 3, p.y - 8, p.x + 3, p.y)) {
+          p.dead = true; u.dead = true; explode(p.x, p.y - 4, 10); SFX.splat(); addScore(5, p.x, p.y - 14); S.hits++; break;
+        }
+      }
+      if (u.dead) break;
+      for (const g of S.ground) if (!g.dead && hitBox(u.x, u.y, g.x - 3, GY - 8 - (g.y || 0), g.x + 3, GY - (g.y || 0))) {
+        g.dead = u.dead = true; explode(g.x, GY - 4 - (g.y || 0), 10); SFX.splat(); addScore(5, g.x, GY - 16); S.hits++; break;
+      }
+      if (u.dead) break;
+      for (const b of S.bombs) if (!b.dead && hitBox(u.x, u.y, b.x - 3, b.y - 2, b.x + 3, b.y + 6)) {
+        b.dead = u.dead = true; explode(b.x, b.y, 16); SFX.boom(); addScore(5, b.x, b.y - 10); S.hits++; break;
+      }
+      if (u.dead) break;
+      for (const s of S.shells) if (!s.dead && hitBox(u.x, u.y, s.x - 3, s.y - 3, s.x + 3, s.y + 3)) {
+        s.dead = u.dead = true; explode(s.x, s.y, 10); SFX.clank(); addScore(5, s.x, s.y - 10); S.hits++; break;
+      }
+      if (u.dead) break;
+      for (const t of S.tanks) if (!t.dead && hitBox(u.x, u.y, t.x - 13, GY - 9, t.x + 13, GY)) {
+        u.dead = true; t.hp--; t.hit = 8; S.hits++;
+        if (t.hp <= 0) { t.dead = true; explode(t.x, GY - 5, 50, true); SFX.big(); addScore(50, t.x, GY - 22); }
+        else SFX.clank();
+        break;
+      }
+    }
+  }
+  S.bullets = S.bullets.filter(u => !u.dead);
+  S.tanks = S.tanks.filter(t => !t.dead);
+  S.bombs = S.bombs.filter(b => !b.dead);
+  S.shells = S.shells.filter(s => !s.dead);
+}
+function updateParts() {
+  for (const p of S.parts) { p.t--; if (!p.splat) { p.vy += 0.08; p.x += p.vx; p.y += p.vy; if (p.y > GY) { p.y = GY; p.vy *= -0.3; p.vx *= 0.6; } } }
+  S.parts = S.parts.filter(p => p.t > 0);
+  for (const f of S.flashes) f.t--; S.flashes = S.flashes.filter(f => f.t > 0);
+  for (const f of S.floaters) { f.t--; f.y -= 0.4; } S.floaters = S.floaters.filter(f => f.t > 0);
+}
+
+/* ---------- drawing ---------- */
+function drawGun() {
+  ctx.fillStyle = '#000';
+  const rec = S && S.recoil ? S.recoil : 0;
+  const len = 17 - rec, c = Math.cos(gunAng), s = Math.sin(gunAng);
+  ctx.save(); ctx.strokeStyle = '#000'; ctx.lineCap = 'butt';
+  ctx.lineWidth = 3.2; ctx.beginPath(); ctx.moveTo(GX + c * 3, PIVY + s * 3); ctx.lineTo(GX + c * len, PIVY + s * len); ctx.stroke();
+  ctx.lineWidth = 4.6; ctx.beginPath(); ctx.moveTo(GX + c * (len - 3), PIVY + s * (len - 3)); ctx.lineTo(GX + c * (len + 0.5), PIVY + s * (len + 0.5)); ctx.stroke();
+  ctx.restore();
+  drawBunker();
+  // turret cap
+  ctx.beginPath(); ctx.arc(GX, PIVY + 1, 4.5, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(GX, PIVY + 1, 2.2, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#000';
+}
+function drawTrooper(p) {
+  const x = p.x, y = p.y;
+  if (p.chute) { drawChute(x, y); drawMan(x, y, 'chute'); }
+  else drawMan(x, y, 'flail');
+}
+function draw() {
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(BG, 0, 0);
+  ctx.setTransform(K, 0, 0, K, 0, 0); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+  ctx.fillStyle = '#000';
+  if (mode === 'title') return drawTitle();
+  if (!S) return;
+
+  // splats
+  for (const p of S.parts) if (p.splat) drawSplat(p.x);
+  // ground troops
+  for (const g of S.ground) {
+    drawMan(g.x, GY - (g.y || 0), g.state === 'march' ? 'walk' : 'stand');
+  }
+  // tanks
+  for (const t of S.tanks) {
+    if (t.hit % 4 < 2) drawTank(t.x, t.dir, Math.abs(t.x - GX) > t.stopAt);
+  }
+  if (mode !== 'dying' && mode !== 'over') drawGun();
+  else patRect(GX - 22, GY - 5, 44, 5, 3);
+
+  for (const h of S.helis) {
+    drawHeli(h.x, h.y + Math.sin(h.bob) * 1.5, h.vx > 0 ? 1 : -1, frame);
+  }
+  for (const j of S.jets) drawJet(j.x, j.y, j.vx > 0 ? 1 : -1);
+  for (const p of S.troops) drawTrooper(p);
+  for (const b of S.bombs) drawBomb(b);
+  ctx.fillStyle = '#000';
+  for (const s of S.shells) { ctx.beginPath(); ctx.ellipse(s.x, s.y, 2.4, 1.5, 0, 0, Math.PI * 2); ctx.fill(); }
+  for (const u of S.bullets) { ctx.beginPath(); ctx.arc(u.x, u.y, 1.2, 0, Math.PI * 2); ctx.fill(); }
+
+  // explosions
+  for (const f of S.flashes) {
+    const k = f.t / f.T, r = f.r * (1 - k * 0.6);
+    for (let a = 0; a < 70; a++) {
+      const ang = a / 40 * Math.PI * 2, rr = r * rnd(0.3, 1);
+      ctx.fillRect(f.x + Math.cos(ang) * rr, f.y + Math.sin(ang) * rr, 1.3, 1.3);
+    }
+    if (f.t > f.T - 3) { ctx.beginPath(); ctx.arc(f.x, f.y, r * 0.6, 0, 7); ctx.fill(); }
+  }
+  for (const p of S.parts) if (!p.splat) ctx.fillRect(p.x, p.y, p.s * 0.8, p.s * 0.8);
+  for (const f of S.floaters) if (f.t % 6 < 4) text(f.s, Math.round(f.x), Math.round(f.y), 9, 'center');
+
+  drawHUD();
+
+  if (mode === 'play' && S.banner > 0 && S.banner % 30 < 24) {
+    text(`WAVE ${S.wave}`, W / 2, 132, 22, 'center');
+    const tip = S.wave === 1 ? 'Stop the paratroopers!' : S.wave === 2 ? 'Jets incoming — shoot the bombs!' : S.wave === 3 ? 'Armor on the ground — aim low!' : 'Hold the line!';
+    text(tip, W / 2, 162, 11, 'center');
+  }
+  if (mode === 'waveclear') {
+    dialogBox(W / 2 - 120, 110, 240, 78);
+    text(`WAVE ${S.wave} CLEARED`, W / 2, 124, 15, 'center');
+    text(`Bonus  +${S.bonus}`, W / 2, 148, 12, 'center');
+    if (S.landedThisWave === 0) text('Perfect defense!', W / 2, 166, 10, 'center', 'normal');
+  }
+  if (mode === 'over') {
+    dialogBox(W / 2 - 130, 92, 260, 118);
+    text('GAME OVER', W / 2, 106, 22, 'center');
+    text(`Score  ${S.score}`, W / 2, 140, 13, 'center');
+    const acc = S.shots ? Math.round(S.hits / S.shots * 100) : 0;
+    text(`Waves survived ${S.wave - 1}   ·   Accuracy ${acc}%`, W / 2, 160, 10, 'center', 'normal');
+    text(S.score >= hi && S.score > 0 ? '★ New high score! ★' : `High score  ${hi}`, W / 2, 176, 10, 'center');
+    if (frame % 60 < 42) text('Click or press SPACE to play again', W / 2, 192, 10, 'center', 'normal');
+  }
+  if (paused) {
+    dialogBox(W / 2 - 80, 130, 160, 48); text('PAUSED', W / 2, 140, 16, 'center'); text('Press P to resume', W / 2, 160, 9, 'center', 'normal');
+  }
+}
+function drawHUD() {
+  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, 15); ctx.fillStyle = '#000'; ctx.fillRect(0, 15, W, 1);
+  text('SCORE ' + String(S.score).padStart(6, '0'), 6, 1, 11);
+  text('WAVE ' + S.wave, 168, 1, 11);
+  text('GUNS', 248, 1, 11);
+  for (let i = 0; i < 3; i++) {
+    const x = 290 + i * 16;
+    if (i < S.lives) { ctx.fillRect(x, 9, 11, 4); ctx.fillRect(x + 3, 6, 5, 3); ctx.fillRect(x + 7, 3, 2, 4); }
+    else { ctx.fillRect(x, 12, 11, 1); }
+  }
+  // landed-trooper threat meter (left/right)
+  const L = S.ground.filter(g => g.side < 0).length, R = S.ground.filter(g => g.side > 0).length;
+  text('L ' + Math.min(L, 4) + '/4  R ' + Math.min(R, 4) + '/4', 350, 2, 10, 'left', 'normal');
+  text('HI ' + String(hi).padStart(6, '0'), W - 6, 1, 11, 'right');
+}
+function drawTitle() {
+  // decorative fly-by
+  const t = frame;
+  const hx = ((t * 0.8) % (W + 80)) - 40;
+  drawHeli(hx, 64, 1, t);
+  const jx = W + 60 - ((t * 2.6) % (W + 300));
+  drawJet(jx + 14, 42, -1);
+  const px = 400, py = 92 + ((t * 0.4) % 150);
+  if (py < GY - 2) drawTrooper({ x: px, y: py, chute: true });
+  drawBunker();
+  gunAng = -Math.PI / 2 + Math.sin(t / 50) * 0.9; drawGun();
+
+  dialogBox(W / 2 - 170, 82, 340, 168);
+  text('AIRBORNE!', W / 2, 92, 36, 'center');
+  text('a tribute to the 1984 Macintosh classic', W / 2, 136, 10, 'center', 'normal');
+  ctx.fillRect(W / 2 - 140, 152, 280, 1);
+  const lines = ['Mouse or arrow keys aim the gun · Click or SPACE fires',
+                 'Don\'t let 4 troopers land on one side!',
+                 'Shoot bombs and tank shells before they hit you.',
+                 'P pause · M sound · N new game'];
+  lines.forEach((l, i) => text(l, W / 2, 158 + i * 14, 10, 'center', 'normal'));
+  if (frame % 60 < 42) text('Click or press SPACE to begin', W / 2, 218, 12, 'center');
+  text('High score  ' + hi, W / 2, 234, 10, 'center', 'normal');
+}
+
+/* ---------- loop ---------- */
+let last = performance.now(), acc = 0;
+function loop(now) {
+  acc += Math.min(100, now - last); last = now;
+  while (acc >= 1000 / 60) { update(); acc -= 1000 / 60; }
+  draw();
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+
+/* ---------- input ---------- */
+function startOrFire() {
+  ac();
+  if (mode === 'title' || mode === 'over') { newGame(); return true; }
+  return false;
+}
+addEventListener('keydown', e => {
+  const k = e.key;
+  if (k === 'ArrowLeft' || k === 'a' || k === 'A') input.left = true;
+  else if (k === 'ArrowRight' || k === 'd' || k === 'D') input.right = true;
+  else if (k === ' ' || k === 'ArrowUp' || k === 'Enter') { if (!startOrFire()) input.fire = true; }
+  else if (k === 'p' || k === 'P' || k === 'Escape') togglePause();
+  else if (k === 'm' || k === 'M') toggleSound();
+  else if (k === 'n' || k === 'N') { ac(); newGame(); }
+  else return;
+  e.preventDefault();
+});
+addEventListener('keyup', e => {
+  const k = e.key;
+  if (k === 'ArrowLeft' || k === 'a' || k === 'A') input.left = false;
+  if (k === 'ArrowRight' || k === 'd' || k === 'D') input.right = false;
+  if (k === ' ' || k === 'ArrowUp' || k === 'Enter') input.fire = false;
+});
+function toLogical(e) {
+  const r = cvs.getBoundingClientRect();
+  return { x: (e.clientX - r.left) / r.width * W, y: (e.clientY - r.top) / r.height * H };
+}
+cvs.addEventListener('pointermove', e => { const p = toLogical(e); input.mx = p.x; input.my = p.y; input.mouseAim = true; });
+cvs.addEventListener('pointerdown', e => {
+  e.preventDefault(); closeMenus();
+  const p = toLogical(e); input.mx = p.x; input.my = p.y; input.mouseAim = true;
+  if (!startOrFire()) input.mouseFire = true;
+  try { cvs.setPointerCapture(e.pointerId); } catch (_) {}
+});
+addEventListener('pointerup', () => { input.mouseFire = false; });
+addEventListener('blur', () => { input.left = input.right = input.fire = input.mouseFire = false; if (mode === 'play') paused = true; });
+
+function togglePause() { if (mode === 'play' || mode === 'waveclear' || mode === 'dying') paused = !paused; }
+function toggleSound() { soundOn = !soundOn; document.getElementById('sndItem').firstChild.nodeValue = soundOn ? '✓ Sound On' : '   Sound Off'; if (!soundOn && 'speechSynthesis' in window) speechSynthesis.cancel(); }
+
+/* ---------- menus & dialogs ---------- */
+const menus = [...document.querySelectorAll('.menu')];
+function closeMenus() { menus.forEach(m => m.classList.remove('open')); }
+menus.forEach(m => m.addEventListener('mousedown', e => {
+  e.stopPropagation(); const was = m.classList.contains('open'); closeMenus(); if (!was) m.classList.add('open');
+}));
+document.addEventListener('mousedown', closeMenus);
+document.querySelectorAll('.drop div').forEach(it => it.addEventListener('mousedown', e => {
+  e.stopPropagation(); closeMenus(); const a = it.dataset.a;
+  if (a === 'new') { ac(); newGame(); }
+  else if (a === 'pause') togglePause();
+  else if (a === 'sound') toggleSound();
+  else if (a === 'reset') { hi = 0; saveHi(); }
+  else if (a === 'help') showDlg(`<h2>How to Play</h2>
+    You command the anti-aircraft gun at the bottom of the screen.<br><br>
+    <b>Aim:</b> move the mouse (or <kbd>←</kbd> <kbd>→</kbd> / <kbd>A</kbd> <kbd>D</kbd>)<br>
+    <b>Fire:</b> click / hold, or <kbd>Space</kbd><br><br>
+    • Helicopters drop paratroopers. Shoot the canopy and the trooper drops like a stone — landing on a buddy takes him out too.<br>
+    • If <b>4 troopers land on the same side</b>, they march over, climb the bunker and blow up your gun.<br>
+    • From wave 2, jets dive-bomb you. Shoot the bombs out of the sky.<br>
+    • From wave 3, tanks roll in and shell the bunker. Aim low — three hits each.<br>
+    • Clear a wave without letting anyone land for a big bonus.<br><br>
+    Helicopter 10 · Jet 25 · Trooper 5 · Bomb/Shell 5 · Tank 50`);
+  else if (a === 'about') showDlg(`<h2>About Airborne!</h2>
+    A fan-made tribute to <i>Airborne!</i>, the 1984 black-and-white Macintosh arcade game from Silicon Beach Software.<br><br>
+    All code, pixel art and synthesized sound effects in this remake are new and original. Not affiliated with or endorsed by the original authors.<br><br>
+    Your high score is <b>${hi}</b>.`);
+}));
+function showDlg(html) { document.getElementById('dlgBody').innerHTML = html; document.getElementById('dlg').classList.add('show'); if (mode === 'play') paused = true; }
+document.getElementById('dlgOk').onclick = () => document.getElementById('dlg').classList.remove('show');
+
+/* ---------- layout & clock ---------- */
+function fit() {
+  const sc = Math.max(0.5, Math.min((innerWidth - 24) / W, (innerHeight - 70) / H));
+  const cw = Math.floor(W * sc), ch = Math.floor(H * sc), dpr = window.devicePixelRatio || 1;
+  cvs.style.width = cw + 'px'; cvs.style.height = ch + 'px';
+  cvs.width = Math.round(cw * dpr); cvs.height = Math.round(ch * dpr);
+  K = cvs.width / W; buildBG();
+}
+addEventListener('resize', fit); fit();
+function tick() { const d = new Date(); document.getElementById('clock').textContent = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); }
+setInterval(tick, 10000); tick();
+</script>
+</body>
+</html>
