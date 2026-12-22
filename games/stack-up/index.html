@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Stack Up</title>
+<meta name="claude:search" content="A sequence-building card game for phones against computer players. Build shared piles from 1 to 12 using your hand, your discard piles and stars, and be first to empty your stockpile. Warm plum table with numbered cards.">
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Rubik:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#3b1d4a;--bg2:#220f2c;--ink:#fff;--gold:#ffc93c;--lo:#1f9bb0;--mid:#7a4fd0;--hi:#ef6a2e}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:radial-gradient(110% 70% at 50% 45%,#55296a 0%,var(--bg) 45%,var(--bg2) 100%);color:var(--ink);font:16px/1.35 Rubik,system-ui,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none}
+button{font:inherit;cursor:pointer;color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+#app{height:100%;display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top) + 10px) 10px calc(env(safe-area-inset-bottom) + 10px);max-width:640px;margin:auto;gap:8px}
+header{display:flex;align-items:center;justify-content:space-between;padding-left:104px;min-height:44px}
+h1{white-space:nowrap;font:26px/1 'Lilita One',Rubik,sans-serif;margin:0;color:var(--gold);text-shadow:0 2px 0 #0006}
+.wins{font-size:13px;font-weight:600;opacity:.85;text-align:right}
+:root{--cw:min(15vw,66px)}
+.card{width:var(--cw);height:calc(var(--cw)*1.4);border-radius:calc(var(--cw)*.14);background:#fffaf0;border:2px solid #fff;position:relative;display:grid;place-items:center;box-shadow:0 3px 8px #0007;flex:none;color:var(--c)}
+.card .big{font:calc(var(--cw)*.56)/1 'Lilita One',Rubik,sans-serif}
+.card .sm{position:absolute;left:8%;top:5%;font:calc(var(--cw)*.2)/1 'Lilita One',Rubik,sans-serif}
+.card::after{content:"";position:absolute;inset:7%;border:2px solid var(--c);border-radius:calc(var(--cw)*.09);opacity:.35}
+.card.w{--c:#b8860b;background:linear-gradient(160deg,#fff3c4,#ffd767)}
+.card.back{background:repeating-linear-gradient(45deg,#7a4fd0 0 6px,#6a3fc0 6px 12px);border-color:#ffc93c}
+.card.back::after{border-color:#ffc93c;opacity:.7}
+.empty{width:var(--cw);height:calc(var(--cw)*1.4);border-radius:calc(var(--cw)*.14);border:2px dashed #ffffff55;display:grid;place-items:center;font-size:12px;opacity:.8;flex:none;text-align:center;line-height:1.1}
+.mini{--cw:30px}
+.mini .card{box-shadow:0 1px 3px #0007;border-width:1.5px}
+.mini .card::after{display:none}
+.mini .empty{border-width:1.5px;font-size:0}
+</style>
+</head>
+<body>
+<div id="app">
+  <header><h1>Stack Up</h1><div class="wins" id="wins"></div></header>
+
+<style>
+.opps{display:flex;flex-direction:column;gap:6px}
+.opp{display:flex;align-items:center;gap:8px;background:#ffffff12;border-radius:12px;padding:5px 8px;border:2px solid transparent}
+.opp.turn{border-color:var(--gold);background:#ffffff22}
+.opp .who{width:64px;font-weight:800;font-size:14px;line-height:1.1}
+.opp .who small{display:block;font-weight:600;font-size:12px;opacity:.8}
+.opp .stk{display:flex;align-items:center;gap:4px}
+.opp .dis{display:flex;gap:4px;margin-left:auto}
+.lbl{font-size:11px;opacity:.75;text-align:center}
+</style>
+  <div class="opps mini" id="opps"></div>
+
+<style>
+.center{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:0}
+.builds{display:flex;gap:8px;align-items:flex-end}
+.bp{border:0;background:none;padding:0;position:relative;border-radius:calc(var(--cw)*.14)}
+.bp.can{box-shadow:0 0 0 3px var(--gold);animation:glow .8s infinite alternate}
+@keyframes glow{to{box-shadow:0 0 0 3px var(--gold),0 0 16px var(--gold)}}
+.bp .need{position:absolute;left:50%;bottom:-18px;transform:translateX(-50%);font-size:11px;opacity:.75;white-space:nowrap}
+.deck{margin-left:6px;position:relative}
+.deck .n{position:absolute;left:50%;bottom:-18px;transform:translateX(-50%);white-space:nowrap;font-size:11px;opacity:.75}
+.status{min-height:30px;margin-top:14px;text-align:center;font:19px 'Lilita One',Rubik,sans-serif;letter-spacing:.3px}
+</style>
+  <section class="center">
+    <div class="builds" id="builds"></div>
+    <div class="status" id="status"></div>
+  </section>
+
+<style>
+.mine{display:flex;gap:10px;align-items:flex-end;justify-content:center}
+.src{border:0;background:none;padding:0;position:relative;border-radius:calc(var(--cw)*.14);transition:transform .12s}
+.src.sel{transform:translateY(-10px)}
+.src.sel .card{box-shadow:0 0 0 3px var(--gold),0 8px 14px #0008}
+.src.dropok{box-shadow:0 0 0 3px #7CFFB2;border-radius:calc(var(--cw)*.14)}
+.cnt{position:absolute;top:-8px;right:-8px;background:var(--gold);color:#2b1500;font-weight:800;font-size:12px;border-radius:999px;min-width:22px;height:22px;display:grid;place-items:center;padding:0 5px;z-index:1}
+.stockbox{display:flex;flex-direction:column;align-items:center;gap:2px}
+.stockbox .src .card{--cw:min(18vw,80px)}
+.discs{display:flex;gap:6px}
+.disc{display:flex;flex-direction:column;align-items:center}
+.disc .stackv{display:flex;flex-direction:column;align-items:center}
+.disc .under{width:var(--cw);height:7px;border-radius:4px 4px 0 0;margin-bottom:-2px;background:#fffaf0;border:1.5px solid #fff;border-bottom:0;font-size:0;opacity:.8}
+.hand{display:flex;gap:6px;justify-content:center;min-height:calc(var(--cw)*1.4 + 10px);padding-top:10px}
+.tip{font-size:13px;text-align:center;opacity:.85;min-height:18px}
+</style>
+  <div class="mine">
+    <div class="stockbox"><button class="src" id="stock"></button><div class="lbl">Your stock</div></div>
+    <div><div class="discs" id="discs"></div><div class="lbl">Your discard piles</div></div>
+  </div>
+  <div class="hand" id="hand"></div>
+  <div class="tip" id="tip"></div>
+</div>
+
+<style>
+.modal{position:fixed;inset:0;background:#000b;display:none;place-items:center;z-index:5;padding:20px}
+.modal.on{display:grid}
+.panel{background:var(--bg);border:3px solid var(--gold);border-radius:22px;padding:22px;text-align:center;width:min(370px,100%)}
+.panel h2{font:28px 'Lilita One',Rubik,sans-serif;margin:0 0 6px;color:var(--gold)}
+.panel p{margin:0 0 10px;opacity:.9}
+.opts{display:flex;gap:8px;justify-content:center;margin:6px 0 14px}
+.opts button{min-width:54px;height:46px;border-radius:12px;border:2px solid #fff;background:transparent;font-weight:800;font-size:17px;padding:0 10px}
+.opts button.on{background:#fff;color:var(--bg)}
+.go{width:100%;min-height:54px;border-radius:16px;border:0;background:var(--gold);color:#2b1500;font:22px 'Lilita One',Rubik,sans-serif;box-shadow:0 4px 0 #0006}
+.rules{text-align:left;font-size:14px;opacity:.88;margin:0 0 12px;padding-left:18px}
+.rules li{margin:3px 0}
+</style>
+<div class="modal on" id="start"><div class="panel">
+  <h2>Stack Up</h2>
+  <ul class="rules">
+    <li>Empty your <b>stock</b> first to win.</li>
+    <li>Center piles start at <b>1</b> and go up to <b>12</b>. A ★ card counts as any number.</li>
+    <li>Tap one of your cards, then tap a center pile to play it.</li>
+    <li>End your turn by tapping a hand card, then one of your 4 discard piles.</li>
+  </ul>
+  <p>Computer players</p>
+  <div class="opts" id="nOpts"><button data-n="1">1</button><button data-n="2">2</button><button data-n="3">3</button></div>
+  <p>Stock size</p>
+  <div class="opts" id="sOpts"><button data-s="10">Quick 10</button><button data-s="20">20</button><button data-s="30">Full 30</button></div>
+  <button class="go" id="startBtn">Deal</button>
+</div></div>
+<div class="modal" id="over"><div class="panel"><h2 id="overT"></h2><p id="overP"></p><button class="go" id="again">Play again</button></div></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const NAMES=['Rosie','Gus','Dot'];
+const store={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+let wins=store.get('su-wins',{you:0,cpu:0}),nOpp=store.get('su-n',1),stockN=store.get('su-s',20);
+let deck,builds,players,turn,sel=null,busy=false,over=false;
+
+let ac;function tone(f,d=.08,type='triangle',v=.1,t0=0){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+t0;o.type=type;o.frequency.value=f;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d)}catch(e){}}
+const sfx={play:v=>tone(330+(v||6)*45,.08,'triangle',.09),pick:()=>tone(900,.03,'square',.03),bad:()=>tone(150,.2,'square',.05),
+  clear:()=>[523,659,784,1047,1319].forEach((f,i)=>tone(f,.12,'triangle',.08,i*.06)),
+  win:()=>[523,659,784,1047].forEach((f,i)=>tone(f,.2,'triangle',.12,i*.11)),lose:()=>[330,262].forEach((f,i)=>tone(f,.3,'sine',.1,i*.18))};
+
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a}
+let done=[];
+function makeDeck(){const d=[];for(let k=0;k<12;k++)for(let v=1;v<=12;v++)d.push(v);for(let k=0;k<18;k++)d.push('W');return shuffle(d)}
+function drawCard(){if(!deck.length){deck=shuffle(done);done=[]}return deck.pop()}
+const need=b=>b.length+1;
+const fits=(c,b)=>c==='W'||c===need(b);
+const colorOf=v=>v==='W'?'':v<=4?'var(--lo)':v<=8?'var(--mid)':'var(--hi)';
+function cardHTML(v,showAs){if(v==null)return '';if(v==='back')return '<div class="card back"></div>';
+  if(v==='W')return `<div class="card w"><span class="sm">${showAs||'★'}</span><span class="big">★</span></div>`;
+  return `<div class="card" style="--c:${colorOf(v)}"><span class="sm">${v}</span><span class="big">${v}</span></div>`}
+const topOf=a=>a.length?a[a.length-1]:null;
+
+function render(){
+  $('opps').innerHTML=players.slice(1).map((p,i)=>`<div class="opp${turn===i+1&&!over?' turn':''}">
+    <div class="who">${p.name}<small>${p.stock.length} left</small></div>
+    <div class="stk">${cardHTML(topOf(p.stock))}</div>
+    <div class="dis">${p.discs.map(d=>d.length?cardHTML(topOf(d)):'<div class="empty"></div>').join('')}</div></div>`).join('');
+  const s=sel?selVal():null,myTurn=turn===0&&!busy&&!over;
+  $('builds').innerHTML=builds.map((b,i)=>`<button class="bp${myTurn&&sel&&fits(s,b)?' can':''}" data-b="${i}" aria-label="Center pile ${i+1}">${b.length?cardHTML(b[b.length-1].v,b[b.length-1].v==='W'?b.length:null):'<div class="empty">Start<br>with 1</div>'}<span class="need">${b.length?'next '+need(b):''}</span></button>`).join('')+
+    `<div class="deck">${cardHTML('back')}<span class="n">${deck.length} left</span></div>`;
+  const me=players[0];
+  $('stock').innerHTML=(me.stock.length?cardHTML(topOf(me.stock)):'<div class="empty">Empty</div>')+`<span class="cnt">${me.stock.length}</span>`;
+  $('stock').classList.toggle('sel',sel?.src==='stock');
+  $('discs').innerHTML=me.discs.map((d,i)=>`<div class="disc"><button class="src${sel?.src==='disc'&&sel.i===i?' sel':''}${myTurn&&sel?.src==='hand'?' dropok':''}" data-d="${i}" aria-label="Discard pile ${i+1}">${d.length>1?`<div class="under"></div>`:''}${d.length?cardHTML(topOf(d)):'<div class="empty"></div>'}${d.length>1?`<span class="cnt">${d.length}</span>`:''}</button></div>`).join('');
+  $('hand').innerHTML=me.hand.map((v,i)=>`<button class="src${sel?.src==='hand'&&sel.i===i?' sel':''}" data-h="${i}">${cardHTML(v)}</button>`).join('');
+  $('tip').textContent=over?'':turn!==0?'':!sel?'Tap one of your cards':sel.src==='hand'?'Tap a center pile to play it, or a discard pile to end your turn':'Tap a center pile to play it';
+  $('wins').innerHTML=`You ${wins.you}<br>CPU ${wins.cpu}`;
+}
+function selVal(){const me=players[0];if(sel.src==='stock')return topOf(me.stock);if(sel.src==='hand')return me.hand[sel.i];return topOf(me.discs[sel.i])}
+const status=t=>$('status').textContent=t;
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+
+function start(){
+  deck=makeDeck();done=[];builds=[[],[],[],[]];over=false;sel=null;
+  players=[{name:'You'},...NAMES.slice(0,nOpp).map(n=>({name:n,cpu:true}))].map(p=>({...p,stock:[],hand:[],discs:[[],[],[],[]]}));
+  for(let k=0;k<stockN;k++)for(const p of players)p.stock.push(drawCard());
+  turn=Math.random()*players.length|0;
+  $('start').classList.remove('on');beginTurn();
+}
+function refill(p){while(p.hand.length<5)p.hand.push(drawCard())}
+function beginTurn(){
+  const p=players[turn];refill(p);render();
+  if(p.cpu)cpuTurn();else status('Your turn');
+}
+// put a card on a center pile; returns true if a pile was finished
+function place(v,bi){
+  const b=builds[bi];b.push({v});sfx.play(v==='W'?b.length:v);
+  if(b.length===12){done.push(...b.map(x=>x.v));builds[bi]=[];sfx.clear();return true}
+  return false;
+}
+function checkWin(pi){if(players[pi].stock.length)return false;over=true;render();
+  if(pi===0){wins.you++;sfx.win();$('overT').textContent='You win!';$('overP').textContent='Your stock is empty.'}
+  else{wins.cpu++;sfx.lose();$('overT').textContent=players[pi].name+' wins';$('overP').textContent=`You had ${players[0].stock.length} card${players[0].stock.length===1?'':'s'} left in your stock.`}
+  store.set('su-wins',wins);render();setTimeout(()=>$('over').classList.add('on'),700);return true}
+function endTurn(){turn=(turn+1)%players.length;sel=null;beginTurn()}
+
+// ---- your input ----
+document.getElementById('app').addEventListener('click',e=>{
+  if(turn!==0||busy||over)return;
+  const me=players[0];
+  const h=e.target.closest('[data-h]'),d=e.target.closest('[data-d]'),b=e.target.closest('[data-b]'),st=e.target.closest('#stock');
+  if(st){if(!me.stock.length)return;sel=sel?.src==='stock'?null:{src:'stock'};sfx.pick();render();return}
+  if(h){const i=+h.dataset.h;sel=sel?.src==='hand'&&sel.i===i?null:{src:'hand',i};sfx.pick();render();return}
+  if(d){const i=+d.dataset.d;
+    if(sel?.src==='hand'){me.discs[i].push(me.hand.splice(sel.i,1)[0]);sel=null;sfx.play(3);status('Turn over');render();setTimeout(endTurn,350);return}
+    if(!me.discs[i].length)return;sel=sel?.src==='disc'&&sel.i===i?null:{src:'disc',i};sfx.pick();render();return}
+  if(b&&sel){const bi=+b.dataset.b,v=selVal();
+    if(!fits(v,builds[bi])){sfx.bad();status(builds[bi].length?`That pile needs a ${need(builds[bi])}`:'Empty piles need a 1');return}
+    if(sel.src==='stock')me.stock.pop();else if(sel.src==='hand')me.hand.splice(sel.i,1);else me.discs[sel.i].pop();
+    const cleared=place(v,bi);sel=null;
+    if(checkWin(0))return;
+    if(!me.hand.length){refill(me);status('Hand emptied! 5 more cards')}else status(cleared?'Pile finished at 12!':'Nice');
+    render();
+  }
+});
+
+// ---- computer turns ----
+async function cpuTurn(){
+  busy=true;const pi=turn,p=players[pi];status(`${p.name}'s turn`);render();await wait(700);
+  const nextP=players[(pi+1)%players.length];
+  for(let guard=0;guard<80&&!over;guard++){
+    const moved=cpuMove(p,nextP);
+    if(!moved)break;
+    render();await wait(520);
+    if(checkWin(pi)){busy=false;return}
+    if(!p.hand.length){refill(p);render();await wait(300)}
+  }
+  // discard
+  const hi=cpuDiscardCard(p),di=cpuDiscardPile(p,p.hand[hi]);
+  p.discs[di].push(p.hand.splice(hi,1)[0]);sfx.play(3);render();await wait(500);
+  busy=false;endTurn();
+}
+function sources(p){const s=[];if(p.stock.length)s.push({src:'stock',v:topOf(p.stock)});
+  p.discs.forEach((d,i)=>d.length&&s.push({src:'disc',i,v:topOf(d)}));p.hand.forEach((v,i)=>s.push({src:'hand',i,v}));return s}
+function take(p,s){if(s.src==='stock')return p.stock.pop();if(s.src==='disc')return p.discs[s.i].pop();return p.hand.splice(s.i,1)[0]}
+function cpuMove(p,nextP){
+  const st=topOf(p.stock);
+  // 1. stock card that fits now
+  for(let bi=0;bi<4;bi++)if(st!=null&&fits(st,builds[bi])&&(st!=='W'||true)){take(p,{src:'stock'});place(st,bi);return true}
+  const srcs=sources(p).filter(s=>s.src!=='stock');
+  const wildsAvail=srcs.filter(s=>s.v==='W').length;
+  // 2. work a pile up toward the stock card
+  if(st!=null&&st!=='W'){
+    let best=null;
+    for(let bi=0;bi<4;bi++){const n=need(builds[bi]);if(n>st)continue;
+      const gap=st-n; // cards needed before stock fits
+      // count naturals we can supply for values n..st-1
+      let have=0;for(let v=n;v<st;v++)if(srcs.some(s=>s.v===v))have++;
+      const missing=gap-have;if(missing<=wildsAvail&&(!best||gap<best.gap))best={bi,gap,n}}
+    if(best){const n=best.n;let s=srcs.filter(x=>x.v===n).sort((a,b)=>(a.src==='disc'?0:1)-(b.src==='disc'?0:1))[0]||srcs.find(x=>x.v==='W');
+      if(s){const v=take(p,s);place(v,best.bi);return true}}
+  }
+  // 3. clear discard tops and hand cards that fit, without setting up the next player
+  const oppNeed=topOf(nextP.stock);
+  const order=[...srcs.filter(s=>s.src==='disc'),...srcs.filter(s=>s.src==='hand')].filter(s=>s.v!=='W');
+  for(const s of order)for(let bi=0;bi<4;bi++){
+    if(!fits(s.v,builds[bi]))continue;
+    const after=builds[bi].length+2; // value the pile will need next
+    if(oppNeed!==null&&oppNeed!=='W'&&after===oppNeed&&s.src==='hand'&&p.hand.length>1)continue;
+    take(p,s);place(s.v,bi);return true}
+  return false;
+}
+function cpuDiscardCard(p){let bi=0,bs=-1;p.hand.forEach((v,i)=>{const s=v==='W'?-10:v;if(s>bs){bs=s;bi=i}});return bi}
+function cpuDiscardPile(p,v){
+  let i=p.discs.findIndex(d=>d.length&&(topOf(d)===v||topOf(d)===v+1));if(i>=0)return i;
+  i=p.discs.findIndex(d=>!d.length);if(i>=0)return i;
+  let best=0,bd=99;p.discs.forEach((d,j)=>{const t=topOf(d);const diff=t==='W'?50:Math.abs(t-v);if(diff<bd){bd=diff;best=j}});return best}
+
+function optSetup(id,key,get,set){const box=$(id);box.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;set(+b.dataset[key]);[...box.children].forEach(x=>x.classList.toggle('on',x===b))});[...box.children].forEach(x=>x.classList.toggle('on',+x.dataset[key]===get()))}
+optSetup('nOpts','n',()=>nOpp,v=>{nOpp=v;store.set('su-n',v)});
+optSetup('sOpts','s',()=>stockN,v=>{stockN=v;store.set('su-s',v)});
+$('startBtn').onclick=start;
+$('again').onclick=()=>{$('over').classList.remove('on');$('start').classList.add('on')};
+deck=[];builds=[[],[],[],[]];turn=-1;players=[{name:'You',stock:[],hand:[],discs:[[],[],[],[]]},...NAMES.slice(0,nOpp).map(n=>({name:n,cpu:true,stock:[],hand:[],discs:[[],[],[],[]]}))];render();
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Tenfold</title>
+<meta name="claude:search" content="A rummy-style card game for phones with ten phases to complete, like sets, runs and one-color groups, against computer players. Draw, lay down your phase, hit on other groups and go out first. Deep teal table with bold number cards.">
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Rubik:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0f4c4a;--bg2:#072b2a;--ink:#fff;--gold:#ffcf4a;
+ --R:#e0463d;--Y:#e9a10c;--G:#2b9a4e;--B:#2c6fd1}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:radial-gradient(110% 70% at 50% 40%,#17706c 0%,var(--bg) 45%,var(--bg2) 100%);color:var(--ink);font:16px/1.35 Rubik,system-ui,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none}
+button{font:inherit;cursor:pointer;color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+#app{height:100%;display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top) + 10px) 10px calc(env(safe-area-inset-bottom) + 10px);max-width:640px;margin:auto;gap:6px}
+header{display:flex;align-items:center;justify-content:space-between;padding-left:104px;min-height:44px}
+h1{white-space:nowrap;font:26px/1 'Lilita One',Rubik,sans-serif;margin:0;color:var(--gold);text-shadow:0 2px 0 #0006}
+.rnd{font-size:13px;font-weight:600;opacity:.85;text-align:right}
+:root{--cw:min(13.6vw,58px)}
+.card{width:var(--cw);height:calc(var(--cw)*1.4);border-radius:calc(var(--cw)*.14);background:#fffdf5;border:2px solid #fff;position:relative;display:grid;place-items:center;box-shadow:0 2px 6px #0007;flex:none;color:var(--c)}
+.card .big{font:calc(var(--cw)*.52)/1 'Lilita One',Rubik,sans-serif}
+.card .sm{position:absolute;left:8%;top:4%;font:calc(var(--cw)*.22)/1 'Lilita One',Rubik,sans-serif}
+.card::after{content:"";position:absolute;left:10%;right:10%;bottom:8%;height:8%;border-radius:4px;background:var(--c);opacity:.85}
+.card.w{background:linear-gradient(135deg,var(--R) 0 25%,var(--Y) 25% 50%,var(--G) 50% 75%,var(--B) 75%);color:#fff}
+.card.w .big{font-size:calc(var(--cw)*.3);text-shadow:0 2px 0 #0007}
+.card.w::after,.card.s::after{display:none}
+.card.s{background:#222;color:#fff}
+.card.s .big{font-size:calc(var(--cw)*.26)}
+.card.back{background:repeating-linear-gradient(45deg,#0f4c4a 0 6px,#136360 6px 12px);border-color:var(--gold)}
+.card.back::after{display:none}
+.mini{--cw:26px}
+.mini .card{border-width:1px;box-shadow:0 1px 2px #0006}
+.mini .card .sm{display:none}
+.mini .card .big{font-size:15px}
+.mini .card.w .big,.mini .card.s .big{font-size:9px}
+</style>
+</head>
+<body>
+<div id="app">
+  <header><h1>Tenfold</h1><div class="rnd" id="rnd"></div></header>
+
+<style>
+.opps{display:grid;grid-template-columns:repeat(var(--n,3),minmax(0,1fr));gap:6px}
+.opp{background:#ffffff14;border-radius:12px;padding:6px;text-align:center;border:2px solid transparent;font-size:13px;line-height:1.25;position:relative}
+.opp.turn{border-color:var(--gold);background:#ffffff26}
+.opp b{display:block;font-size:14px}
+.opp .sk{position:absolute;top:-8px;right:-4px;background:#222;border:1px solid #fff;font-size:10px;font-weight:800;border-radius:999px;padding:1px 6px}
+.opp .ok{color:#8dffb4;font-weight:800}
+</style>
+  <div class="opps" id="opps"></div>
+
+<style>
+.laid{flex:1;overflow-y:auto;min-height:60px;background:#00000026;border-radius:14px;padding:6px 8px;display:flex;flex-direction:column;gap:6px}
+.laid .row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.laid .who{font-size:12px;font-weight:800;width:44px;flex:none}
+.grp{display:flex;padding:3px;border-radius:8px;border:2px solid transparent;background:#ffffff10;gap:1px;align-items:center}
+.grp .lab{font-size:10px;opacity:.75;margin-right:4px;writing-mode:vertical-rl;transform:rotate(180deg)}
+.grp.can{border-color:var(--gold);animation:glow .8s infinite alternate}
+@keyframes glow{to{box-shadow:0 0 12px var(--gold)}}
+.laid .none{font-size:13px;opacity:.6;text-align:center;margin:auto}
+</style>
+  <div class="laid mini" id="laid"></div>
+
+<style>
+.mid{display:flex;align-items:center;gap:12px;justify-content:center}
+.pile{border:0;background:none;padding:0;position:relative;border-radius:calc(var(--cw)*.14)}
+.pile.hint .card{box-shadow:0 0 0 3px var(--gold),0 4px 10px #0008;animation:bob .7s infinite alternate}
+@keyframes bob{to{transform:translateY(-4px)}}
+.pile .n{position:absolute;left:50%;bottom:-16px;transform:translateX(-50%);font-size:11px;opacity:.75;white-space:nowrap}
+.goal{flex:1;max-width:220px;background:#ffffff18;border-radius:12px;padding:6px 10px;font-size:13px;line-height:1.3}
+.goal b{display:block;font:17px 'Lilita One',Rubik,sans-serif;color:var(--gold)}
+.goal .done{color:#8dffb4;font-weight:800}
+.status{text-align:center;min-height:24px;font:17px 'Lilita One',Rubik,sans-serif;letter-spacing:.3px;margin-top:10px}
+</style>
+  <div class="mid">
+    <button class="pile" id="deck" aria-label="Draw from the deck"></button>
+    <button class="pile" id="disc" aria-label="Take the discard"></button>
+    <div class="goal" id="goal"></div>
+  </div>
+  <div class="status" id="status"></div>
+
+<style>
+.hand{display:flex;flex-wrap:wrap;gap:5px;justify-content:center;padding-top:8px;min-height:calc(var(--cw)*1.4 + 8px)}
+.hand .slot{border:0;background:none;padding:0;transition:transform .12s}
+.hand .slot.sel{transform:translateY(-8px)}
+.hand .slot.sel .card{box-shadow:0 0 0 3px var(--gold),0 6px 12px #0008}
+.bar{display:grid;grid-template-columns:auto 1fr 1fr;gap:8px}
+.bar button{min-height:50px;border-radius:14px;border:0;background:#fffdf5;color:#0f4c4a;font-weight:800;box-shadow:0 4px 0 #0005;padding:0 12px}
+.bar button.gold{background:var(--gold);color:#3a2700}
+.bar button:active{transform:translateY(3px);box-shadow:0 1px 0 #0005}
+.bar button:disabled{opacity:.35}
+</style>
+  <div class="hand" id="hand"></div>
+  <div class="bar"><button id="sort">Sort</button><button class="gold" id="lay">Lay down phase</button><button id="toss">Discard</button></div>
+</div>
+
+<style>
+.modal{position:fixed;inset:0;background:#000b;display:none;place-items:center;z-index:5;padding:16px}
+.modal.on{display:grid}
+.panel{background:var(--bg);border:3px solid var(--gold);border-radius:22px;padding:20px;text-align:center;width:min(380px,100%);max-height:92vh;overflow:auto}
+.panel h2{font:26px 'Lilita One',Rubik,sans-serif;margin:0 0 6px;color:var(--gold)}
+.panel p{margin:0 0 10px;opacity:.9}
+.opts{display:flex;gap:8px;justify-content:center;margin:6px 0 14px}
+.opts button{min-width:54px;height:46px;border-radius:12px;border:2px solid #fff;background:transparent;font-weight:800;font-size:17px;padding:0 10px}
+.opts button.on{background:#fff;color:var(--bg)}
+.go{width:100%;min-height:52px;border-radius:16px;border:0;background:var(--gold);color:#3a2700;font:21px 'Lilita One',Rubik,sans-serif;box-shadow:0 4px 0 #0006;margin-top:6px}
+.go.alt{background:#fffdf5;color:var(--bg)}
+.plist{text-align:left;font-size:13.5px;margin:0 0 12px;padding-left:22px;columns:1}
+.plist li{margin:2px 0}
+table.sc{width:100%;border-collapse:collapse;margin:8px 0 12px;font-size:15px}
+table.sc td,table.sc th{padding:6px 4px;border-bottom:1px solid #ffffff30}
+table.sc th{font-size:12px;opacity:.8;font-weight:600}
+.prev{display:flex;flex-direction:column;gap:8px;align-items:center;margin:8px 0 12px}
+.prev .grp{display:flex;gap:2px}
+.targets{display:grid;gap:8px}
+.targets button{min-height:50px;border-radius:14px;border:2px solid #fff;background:transparent;font-weight:800}
+</style>
+<div class="modal on" id="start"><div class="panel">
+  <h2>Tenfold</h2>
+  <p style="font-size:14px">Finish all ten phases in order. Each round: draw a card, lay down your phase when you can, add cards to groups on the table, and discard. First to empty their hand ends the round.</p>
+  <ol class="plist" id="plist"></ol>
+  <p>Computer players</p>
+  <div class="opts" id="nOpts"><button data-n="1">1</button><button data-n="2">2</button><button data-n="3">3</button></div>
+  <button class="go" id="startBtn">New game</button>
+  <button class="go alt" id="resumeBtn" style="display:none">Resume game</button>
+</div></div>
+<div class="modal" id="layM"><div class="panel"><h2>Lay down?</h2><div class="prev" id="prev"></div><button class="go" id="layOk">Lay it down</button><button class="go alt" id="layNo">Not yet</button></div></div>
+<div class="modal" id="skipM"><div class="panel"><h2>Skip who?</h2><div class="targets" id="targets"></div></div></div>
+<div class="modal" id="roundM"><div class="panel"><h2 id="roundT"></h2><table class="sc" id="scores"></table><button class="go" id="nextRound">Next round</button></div></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const COL={R:'var(--R)',Y:'var(--Y)',G:'var(--G)',B:'var(--B)'};
+const NAMES=['Rosie','Gus','Dot'];
+const PH=[[['set',3],['set',3]],[['set',3],['run',4]],[['set',4],['run',4]],[['run',7]],[['run',8]],[['run',9]],[['set',4],['set',4]],[['col',7]],[['set',5],['set',2]],[['set',5],['set',3]]];
+const WORD={set:'set of',run:'run of',col:'one color ×'};
+const phText=i=>PH[i].map(([t,n])=>t==='col'?`${n} of one color`:`${WORD[t]} ${n}`).join(' + ');
+$('plist').innerHTML=PH.map((_,i)=>`<li>${phText(i)}</li>`).join('');
+const store={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
+let nOpp=store.get('tf-n',2);
+let G=null; // whole game state (saved between visits)
+let sel=null,busy=false,sortMode='num';
+
+let ac;function tone(f,d=.08,type='triangle',v=.1,t0=0){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+t0;o.type=type;o.frequency.value=f;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d)}catch(e){}}
+const sfx={card:()=>tone(420,.06,'triangle',.07),draw:()=>tone(260,.05,'sawtooth',.04),bad:()=>tone(150,.2,'square',.05),
+  lay:()=>[523,659,784].forEach((f,i)=>tone(f,.15,'triangle',.1,i*.09)),win:()=>[523,659,784,1047].forEach((f,i)=>tone(f,.2,'triangle',.12,i*.11)),skip:()=>tone(200,.15,'square',.06)};
+
+// ---- cards ----
+let uid=0;
+function makeDeck(){const d=[];for(const c of 'RYGB')for(let k=0;k<2;k++)for(let v=1;v<=12;v++)d.push({id:uid++,c,v});
+  for(let k=0;k<8;k++)d.push({id:uid++,t:'W'});for(let k=0;k<4;k++)d.push({id:uid++,t:'S'});return shuffle(d)}
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a}
+const isW=c=>c.t==='W',isS=c=>c.t==='S',isN=c=>!c.t;
+const pts=c=>isW(c)?25:isS(c)?15:c.v>=10?10:5;
+function cardHTML(c,as){if(!c)return '';if(c==='back')return '<div class="card back"></div>';
+  if(isW(c))return `<div class="card w"><span class="sm">${as||''}</span><span class="big">WILD</span></div>`;
+  if(isS(c))return `<div class="card s"><span class="big">SKIP</span></div>`;
+  return `<div class="card" style="--c:${COL[c.c]}"><span class="sm">${c.v}</span><span class="big">${c.v}</span></div>`}
+
+// ---- phase solving ----
+// candidates for one requirement; extra = phantom cards allowed (for computer planning)
+function cands(cards,type,n,allowPhantom){
+  const nat=cards.filter(isN),wild=cards.filter(isW),out=[];
+  if(type==='set'){const by={};nat.forEach(c=>(by[c.v]=by[c.v]||[]).push(c));
+    for(const v in by){const k=Math.min(by[v].length,n),w=n-k,useW=Math.min(w,wild.length),ph=w-useW;if(ph&&!allowPhantom)continue;
+      out.push({g:{type,v:+v,cards:[...by[v].slice(0,k),...wild.slice(0,useW)]},ph})}}
+  if(type==='col'){for(const col of 'RYGB'){const cs=nat.filter(c=>c.c===col);if(!cs.length)continue;const k=Math.min(cs.length,n),w=n-k,useW=Math.min(w,wild.length),ph=w-useW;if(ph&&!allowPhantom)continue;
+      out.push({g:{type,c:col,cards:[...cs.slice(0,k),...wild.slice(0,useW)]},ph})}}
+  if(type==='run'){for(let s=1;s+n-1<=12;s++){const used=[],seq=[];let nw=0,nn=0;
+      for(let v=s;v<s+n;v++){const c=nat.find(x=>x.v===v&&!used.includes(x));if(c){used.push(c);seq.push(c);nn++}else{seq.push(null);nw++}}
+      if(!nn)continue;const useW=Math.min(nw,wild.length),ph=nw-useW;if(ph&&!allowPhantom)continue;
+      let wi=0;const cardsSeq=seq.map(c=>c||(wi<useW?wild[wi++]:null)).filter(Boolean);
+      out.push({g:{type,start:s,end:s+n-1,cards:cardsSeq},ph})}}
+  out.sort((a,b)=>a.ph-b.ph||a.g.cards.filter(isW).length-b.g.cards.filter(isW).length);return out}
+function solve(cards,reqs){if(!reqs.length)return [];const [t,n]=reqs[0];
+  for(const {g} of cands(cards,t,n,false)){const rest=cards.filter(c=>!g.cards.includes(c));const r=solve(rest,reqs.slice(1));if(r)return [g,...r]}return null}
+function missing(cards,reqs){ // fewest extra cards needed to complete the phase
+  if(!reqs.length)return 0;const [t,n]=reqs[0];let best=99;
+  for(const {g,ph} of cands(cards,t,n,true).slice(0,14)){if(ph>=best)continue;const rest=cards.filter(c=>!g.cards.includes(c));best=Math.min(best,ph+missing(rest,reqs.slice(1)))}
+  return best}
+function hitSpot(g,c){if(isS(c))return null;
+  if(g.type==='set')return isW(c)||c.v===g.v?'end':null;
+  if(g.type==='col')return isW(c)||c.c===g.c?'end':null;
+  if(isW(c))return g.end<12?'end':g.start>1?'start':null;
+  if(c.v===g.end+1&&g.end<12)return 'end';if(c.v===g.start-1&&g.start>1)return 'start';return null}
+function applyHit(g,c,spot){if(spot==='end'){g.cards.push(c);if(g.type==='run')g.end++}else{g.cards.unshift(c);g.start--}}
+function wildLabel(g,k){if(g.type==='run')return g.start+k;if(g.type==='set')return g.v;return ''}
+
+// ---- state ----
+function newGame(){
+  G={players:[{name:'You'},...NAMES.slice(0,nOpp).map(n=>({name:n,cpu:true}))].map(p=>({...p,phase:0,score:0,hand:[],laid:null,skip:false})),
+    dealer:Math.random()*(nOpp+1)|0,round:0};
+  newRound();
+}
+function newRound(){
+  G.round++;G.deck=makeDeck();G.pile=[];G.over=false;
+  for(const p of G.players){p.hand=[];p.laid=null;p.skip=false;p.laidNow=false}
+  for(let k=0;k<10;k++)for(const p of G.players)p.hand.push(G.deck.pop());
+  G.pile.push(G.deck.pop());G.dealer=(G.dealer+1)%G.players.length;G.turn=(G.dealer+1)%G.players.length;G.stage='draw';
+  if(isS(G.pile[0]))G.players[G.turn].skip=true;
+  save();$('start').classList.remove('on');$('roundM').classList.remove('on');beginTurn();
+}
+function save(){store.set('tf-game',G)}
+function drawDeck(){if(!G.deck.length){const top=G.pile.pop();G.deck=shuffle(G.pile);G.pile=[top]}return G.deck.pop()}
+const me=()=>G.players[0];
+const reqsOf=p=>PH[p.phase];
+
+// ---- render ----
+function render(){
+  const P=G.players,my=me(),myTurn=G.turn===0&&!busy&&!G.over;
+  $('rnd').innerHTML=`Round ${G.round}<br>Score ${my.score}`;
+  $('opps').style.setProperty('--n',P.length-1);
+  $('opps').innerHTML=P.slice(1).map((p,i)=>`<div class="opp${G.turn===i+1&&!G.over?' turn':''}">${p.skip?'<span class="sk">SKIP</span>':''}<b>${p.name}</b>Phase ${p.phase+1}${p.laid?' <span class="ok">✓</span>':''}<br>${p.hand.length} cards · ${p.score} pts</div>`).join('');
+  const s=sel!=null?my.hand.find(c=>c.id===sel):null,canHitNow=myTurn&&G.stage==='play'&&my.laid&&s;
+  const rows=P.map((p,pi)=>p.laid?`<div class="row"><span class="who">${p.name}</span>${p.laid.map((g,gi)=>`<button class="grp${canHitNow&&hitSpot(g,s)?' can':''}" data-g="${pi}:${gi}"><span class="lab">${g.type==='run'?'run':g.type==='set'?'set':'color'}</span>${g.cards.map((c,k)=>cardHTML(c,wildLabel(g,k))).join('')}</button>`).join('')}</div>`:'').join('');
+  $('laid').innerHTML=rows||'<div class="none">Laid-down phases show here</div>';
+  const top=G.pile[G.pile.length-1];
+  $('deck').innerHTML=cardHTML('back')+`<span class="n">${G.deck.length} left</span>`;
+  $('disc').innerHTML=top?cardHTML(top):'<div class="card" style="opacity:.2"></div>';
+  $('deck').classList.toggle('hint',myTurn&&G.stage==='draw');
+  $('disc').classList.toggle('hint',myTurn&&G.stage==='draw'&&top&&!isS(top));
+  $('goal').innerHTML=`<b>Your phase ${my.phase+1}</b>${my.laid?'<span class="done">Done ✓ Add to groups or discard</span>':phText(my.phase)}`;
+  sortHand(my.hand);
+  $('hand').innerHTML=my.hand.map(c=>`<button class="slot${c.id===sel?' sel':''}" data-id="${c.id}">${cardHTML(c)}</button>`).join('');
+  $('lay').disabled=!(myTurn&&G.stage==='play'&&!my.laid&&solve(my.hand,reqsOf(my)));
+  $('toss').disabled=!(myTurn&&G.stage==='play'&&s);
+  $('sort').textContent=sortMode==='num'?'Sort: #':'Sort: color';
+}
+function sortHand(h){const co={R:0,Y:1,G:2,B:3};const k=c=>isW(c)?1000:isS(c)?2000:sortMode==='num'?c.v*10+co[c.c]:co[c.c]*100+c.v;h.sort((a,b)=>k(a)-k(b))}
+const status=t=>$('status').textContent=t;
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+
+// ---- turn flow ----
+async function beginTurn(){
+  if(G.over)return;
+  const p=G.players[G.turn];
+  if(p.skip){p.skip=false;status(`${p.name==='You'?'You are':p.name+' is'} skipped`);sfx.skip();render();await wait(1100);return nextTurn()}
+  G.stage='draw';sel=null;save();render();
+  if(p.cpu)cpuTurn();else status('Your turn: tap the deck or the discard');
+}
+function nextTurn(){G.turn=(G.turn+1)%G.players.length;beginTurn()}
+function endRoundIfOut(pi){
+  if(G.players[pi].hand.length)return false;
+  G.over=true;sel=null;render();
+  for(const p of G.players){const s=p.hand.reduce((a,c)=>a+pts(c),0);p.lastPts=s;p.score+=s;if(p.laid){p.phase++;p.adv=true}else p.adv=false}
+  const finished=G.players.filter(p=>p.phase>=10);
+  let title;
+  if(finished.length){finished.sort((a,b)=>a.score-b.score);const w=finished[0];title=w.name==='You'?'You win the game!':`${w.name} wins the game`;G.gameOver=true;store.del('tf-game');(w.name==='You'?sfx.win:sfx.skip)()}
+  else{title=pi===0?'You went out!':`${G.players[pi].name} went out`;sfx.lay();save()}
+  $('roundT').textContent=title;
+  $('scores').innerHTML=`<tr><th></th><th>This round</th><th>Total</th><th>Next phase</th></tr>`+G.players.map(p=>`<tr><td><b>${p.name}</b></td><td>+${p.lastPts}</td><td>${p.score}</td><td>${p.phase>=10?'Done!':p.phase+1}${p.adv?' ⬆':''}</td></tr>`).join('');
+  $('nextRound').textContent=G.gameOver?'New game':'Next round';
+  setTimeout(()=>$('roundM').classList.add('on'),600);
+  return true;
+}
+$('nextRound').onclick=()=>{if(G.gameOver){$('roundM').classList.remove('on');G=null;$('start').classList.add('on');syncResume()}else newRound()};
+
+// ---- your input ----
+$('deck').onclick=()=>{if(G.turn!==0||busy||G.over||G.stage!=='draw')return;me().hand.push(drawDeck());sfx.draw();G.stage='play';status('Lay down, add to groups, or pick a card to discard');save();render()};
+$('disc').onclick=()=>{if(G.turn!==0||busy||G.over||G.stage!=='draw')return;const t=G.pile[G.pile.length-1];if(!t||isS(t)){sfx.bad();status("You can't take a Skip");return}
+  me().hand.push(G.pile.pop());sfx.draw();G.stage='play';status('Lay down, add to groups, or pick a card to discard');save();render()};
+$('hand').addEventListener('click',e=>{const b=e.target.closest('.slot');if(!b||G.turn!==0||G.over)return;const id=+b.dataset.id;sel=sel===id?null:id;sfx.card();render();
+  if(G.stage==='draw'&&sel!=null)status('Draw first: tap the deck or the discard')});
+$('sort').onclick=()=>{sortMode=sortMode==='num'?'col':'num';render()};
+$('lay').onclick=()=>{const sol=solve(me().hand,reqsOf(me()));if(!sol)return;
+  $('prev').innerHTML=sol.map(g=>`<div class="grp">${g.cards.map((c,k)=>cardHTML(c,wildLabel(g,k))).join('')}</div>`).join('');$('layM').classList.add('on');$('layM')._sol=sol};
+$('layNo').onclick=()=>$('layM').classList.remove('on');
+$('layOk').onclick=()=>{const sol=$('layM')._sol;$('layM').classList.remove('on');layDown(0,sol);status('Phase done! Add to groups or discard');if(!endRoundIfOut(0)){save();render()}};
+function layDown(pi,sol){const p=G.players[pi];const ids=new Set(sol.flatMap(g=>g.cards.map(c=>c.id)));p.hand=p.hand.filter(c=>!ids.has(c.id));p.laid=sol;sfx.lay()}
+$('laid').addEventListener('click',e=>{const b=e.target.closest('.grp');if(!b||G.turn!==0||G.stage!=='play'||G.over||sel==null)return;
+  const my=me();if(!my.laid){status('Lay down your own phase before adding to groups');return}
+  const [pi,gi]=b.dataset.g.split(':').map(Number),g=G.players[pi].laid[gi],c=my.hand.find(x=>x.id===sel),spot=hitSpot(g,c);
+  if(!spot){sfx.bad();status("That card doesn't fit there");return}
+  my.hand=my.hand.filter(x=>x.id!==sel);applyHit(g,c,spot);sel=null;sfx.card();
+  if(!endRoundIfOut(0)){save();render();status('Added!')}});
+$('toss').onclick=()=>{const my=me(),c=my.hand.find(x=>x.id===sel);if(!c)return;
+  if(isS(c)){const opts=G.players.map((p,i)=>i).filter(i=>i!==0&&!G.players[i].skip);
+    if(opts.length>1){$('targets').innerHTML=opts.map(i=>`<button data-t="${i}">${G.players[i].name}</button>`).join('');$('skipM').classList.add('on');return}
+    if(opts.length===1)G.players[opts[0]].skip=true}
+  doDiscard(c)};
+$('targets').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(!b)return;G.players[+b.dataset.t].skip=true;$('skipM').classList.remove('on');doDiscard(me().hand.find(x=>x.id===sel))});
+function doDiscard(c){const my=me();my.hand=my.hand.filter(x=>x.id!==c.id);G.pile.push(c);sel=null;sfx.card();if(endRoundIfOut(0))return;G.stage='done';save();render();setTimeout(nextTurn,300)}
+
+// ---- computer ----
+async function cpuTurn(){
+  busy=true;const pi=G.turn,p=G.players[pi];status(`${p.name} is thinking…`);render();await wait(700);
+  const top=G.pile[G.pile.length-1];let take=false;
+  if(top&&!isS(top)){
+    if(isW(top))take=true;
+    else if(!p.laid)take=missing([...p.hand,top],reqsOf(p))<missing(p.hand,reqsOf(p));
+    else take=G.players.some(q=>q.laid&&q.laid.some(g=>hitSpot(g,top)));
+  }
+  if(take){p.hand.push(G.pile.pop());status(`${p.name} takes the discard`)}else{p.hand.push(drawDeck());status(`${p.name} draws`)}
+  sfx.draw();render();await wait(650);
+  if(!p.laid){const sol=solve(p.hand,reqsOf(p));if(sol){layDown(pi,sol);status(`${p.name} lays down phase ${p.phase+1}!`);render();await wait(900)}}
+  if(p.laid){for(let guard=0;guard<20;guard++){
+      let done=false;
+      const order=[...p.hand].sort((a,b)=>(isW(a)?1:0)-(isW(b)?1:0));
+      for(const c of order){if(p.hand.length===1&&!isW(c)&&false)break;
+        for(const q of G.players)if(q.laid)for(const g of q.laid){const s=hitSpot(g,c);if(s){p.hand=p.hand.filter(x=>x!==c);applyHit(g,c,s);sfx.card();done=true;break}}
+        if(done)break}
+      if(!done)break;render();await wait(450);if(endRoundIfOut(pi)){busy=false;return}}}
+  if(endRoundIfOut(pi)){busy=false;return}
+  // discard
+  let d=p.hand.find(isS);
+  if(d){const opts=G.players.map((q,i)=>i).filter(i=>i!==pi&&!G.players[i].skip);
+    if(opts.length){opts.sort((a,b)=>G.players[a].hand.length-G.players[b].hand.length||G.players[b].phase-G.players[a].phase);G.players[opts[0]].skip=true;status(`${p.name} skips ${G.players[opts[0]].name==='You'?'you':G.players[opts[0]].name}`)}}
+  else{
+    const cand=p.hand.filter(c=>!isW(c));const pool=cand.length?cand:p.hand;
+    if(p.laid){d=pool.slice().sort((a,b)=>pts(b)-pts(a))[0]}
+    else{let best=pool[0],bm=Infinity;for(const c of pool){const m=missing(p.hand.filter(x=>x!==c),reqsOf(p))*100-pts(c);if(m<bm){bm=m;best=c}}d=best}
+  }
+  p.hand=p.hand.filter(x=>x!==d);G.pile.push(d);sfx.card();render();await wait(500);
+  busy=false;if(endRoundIfOut(pi))return;save();nextTurn();
+}
+
+// ---- start screen ----
+function syncResume(){const s=store.get('tf-game',null);$('resumeBtn').style.display=s&&!s.gameOver?'block':'none'}
+const box=$('nOpts');box.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;nOpp=+b.dataset.n;store.set('tf-n',nOpp);[...box.children].forEach(x=>x.classList.toggle('on',x===b))});
+[...box.children].forEach(x=>x.classList.toggle('on',+x.dataset.n===nOpp));
+$('startBtn').onclick=newGame;
+$('resumeBtn').onclick=()=>{G=store.get('tf-game',null);if(!G)return;uid=Math.max(0,...[...G.deck,...G.pile,...G.players.flatMap(p=>[...p.hand,...(p.laid||[]).flatMap(g=>g.cards)])].map(c=>c.id))+1;
+  // rejoin laid groups to card objects is not needed: groups keep their own cards
+  $('start').classList.remove('on');if(G.over){newRound()}else{G.stage=G.turn===0&&G.stage!=='play'?'draw':G.stage;beginTurnResume()}};
+function beginTurnResume(){const p=G.players[G.turn];render();if(p.cpu)cpuTurn();else status(G.stage==='play'?'Lay down, add to groups, or pick a card to discard':'Your turn: tap the deck or the discard')}
+syncResume();
+G={players:[{name:'You',phase:0,score:0,hand:[],laid:null},...NAMES.slice(0,nOpp).map(n=>({name:n,cpu:true,phase:0,score:0,hand:[],laid:null}))],deck:[],pile:[],turn:-1,round:0,stage:'draw',over:true};render();
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Color Clash</title>
+<meta name="claude:search" content="A color-matching card game for phones against computer players. Match the color or number, play skips, reverses, draw twos and wilds, and call Clash when you're down to one card. Bright cards on a deep blue table.">
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Rubik:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#16325c;--bg2:#0d1f3d;--ink:#fff;--gold:#ffd23f;
+ --R:#e8433a;--Y:#f5b70f;--G:#2fa95b;--B:#2f7fe0;--K:#222}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:radial-gradient(110% 70% at 50% 45%,#22477e 0%,var(--bg) 45%,var(--bg2) 100%);color:var(--ink);font:16px/1.35 Rubik,system-ui,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none}
+button{font:inherit;cursor:pointer;color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+#app{height:100%;display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top) + 10px) 10px calc(env(safe-area-inset-bottom) + 10px);max-width:640px;margin:auto;gap:6px}
+header{display:flex;align-items:center;justify-content:space-between;padding-left:104px;min-height:44px}
+h1{white-space:nowrap;font:26px/1 'Lilita One',Rubik,sans-serif;margin:0;letter-spacing:.5px}
+h1 b{color:var(--R)}h1 i{font-style:normal;color:var(--Y)}h1 u{text-decoration:none;color:var(--G)}h1 s{text-decoration:none;color:var(--B)}
+.wins{font-size:13px;font-weight:600;opacity:.85;text-align:right}
+</style>
+</head>
+<body>
+<div id="app">
+  <header><h1><b>C</b><i>o</i><u>l</u><s>o</s>r Clash</h1><div class="wins" id="wins"></div></header>
+
+<style>
+.opps{display:grid;grid-template-columns:repeat(var(--n,3),minmax(0,1fr));gap:8px}
+.opp{background:#ffffff14;border-radius:14px;padding:8px 6px;text-align:center;border:2px solid transparent;transition:border-color .2s,background .2s;position:relative}
+.opp.turn{border-color:var(--gold);background:#ffffff26}
+.opp .nm{font-weight:800;font-size:14px}
+.opp .mini{display:flex;justify-content:center;margin-top:4px;height:30px}
+.opp .mini span{width:20px;height:30px;border-radius:4px;background:linear-gradient(135deg,var(--R),var(--Y) 35%,var(--G) 65%,var(--B));border:2px solid #fff;margin-left:-12px;box-shadow:0 1px 2px #0006}
+.opp .mini span:first-child{margin-left:0}
+.opp .ct{font-size:13px;opacity:.9}
+.opp .tag{position:absolute;top:-8px;right:-4px;background:var(--gold);color:#222;font-size:11px;font-weight:800;border-radius:999px;padding:1px 7px}
+</style>
+  <div class="opps" id="opps"></div>
+
+<style>
+.table{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;min-height:0}
+.piles{display:flex;align-items:center;gap:26px}
+.dir{font-size:26px;opacity:.75;transition:transform .3s}
+.dir.rev{transform:scaleX(-1)}
+.drawpile{position:relative;border:0;background:none;padding:0}
+.drawpile .card{box-shadow:3px 3px 0 #ffffff55,6px 6px 0 #ffffff33,0 6px 12px #0007}
+.drawpile.hint .card{animation:pulse 1s infinite alternate}
+@keyframes pulse{to{transform:translateY(-6px);box-shadow:0 0 0 4px var(--gold),0 6px 12px #0007}}
+.status{min-height:44px;text-align:center;font:20px 'Lilita One',Rubik,sans-serif;letter-spacing:.3px}
+.cur{display:inline-block;width:18px;height:18px;border-radius:50%;vertical-align:-3px;border:2px solid #fff;margin-left:6px}
+</style>
+  <section class="table">
+    <div class="piles">
+      <button class="drawpile" id="draw" aria-label="Draw a card"></button>
+      <div class="dir" id="dir">↻</div>
+      <div id="discard"></div>
+    </div>
+    <div class="status" id="status"></div>
+  </section>
+
+<style>
+:root{--cw:min(17vw,78px)}
+.card{width:var(--cw);height:calc(var(--cw)*1.45);border-radius:calc(var(--cw)*.13);background:var(--c,#222);border:3px solid #fff;position:relative;display:grid;place-items:center;color:#fff;box-shadow:0 3px 8px #0007;flex:none;overflow:hidden}
+.card::before{content:"";position:absolute;inset:14% 10%;border-radius:50%;background:#fff;transform:rotate(-28deg) scaleX(.72)}
+.card .big{position:relative;font:calc(var(--cw)*.5)/1 'Lilita One',Rubik,sans-serif;color:var(--c);-webkit-text-stroke:1.5px #0003}
+.card .sm{position:absolute;font:calc(var(--cw)*.2)/1 'Lilita One',Rubik,sans-serif}
+.card .tl{left:7%;top:5%}.card .br{right:7%;bottom:5%;transform:rotate(180deg)}
+.card.wild{--c:#1b1b1b}
+.card.wild::before{background:conic-gradient(var(--R) 0 25%,var(--Y) 0 50%,var(--G) 0 75%,var(--B) 0)}
+.card.wild .big{color:#fff;-webkit-text-stroke:2px #000;font-size:calc(var(--cw)*.36)}
+.card.back{--c:#1b1b1b}
+.card.back::before{background:linear-gradient(135deg,var(--R),var(--Y) 35%,var(--G) 65%,var(--B))}
+.card.back .big{color:#fff;font-size:calc(var(--cw)*.2);-webkit-text-stroke:0;transform:rotate(-28deg);text-shadow:0 2px 0 #0006}
+#discard .card{animation:land .25s ease-out}
+@keyframes land{from{transform:scale(1.25) rotate(-8deg);opacity:.4}}
+</style>
+
+<style>
+.hand-wrap{overflow-x:auto;overflow-y:visible;padding:16px 6px 4px;scrollbar-width:none}
+.hand-wrap::-webkit-scrollbar{display:none}
+.hand{display:flex;justify-content:safe center;min-height:calc(var(--cw)*1.45 + 4px)}
+.hand .slot{border:0;background:none;padding:0;margin-left:calc(var(--cw)*-.32);transition:transform .15s;flex:none}
+.hand .slot:first-child{margin-left:0}
+.hand .slot.ok{transform:translateY(-14px)}
+.hand .slot.ok .card{box-shadow:0 0 0 3px var(--gold),0 6px 12px #0008}
+.hand .slot.no{filter:brightness(.6)}
+.bar{display:flex;gap:8px;justify-content:center;align-items:center;min-height:52px}
+.bar button{min-height:48px;padding:0 18px;border-radius:14px;border:0;background:#fff;color:#16325c;font-weight:800;box-shadow:0 4px 0 #0005}
+.bar button:active{transform:translateY(3px);box-shadow:0 1px 0 #0005}
+.bar .clash{background:var(--gold);color:#3a2a00;font:20px 'Lilita One',Rubik,sans-serif;animation:wob .5s infinite alternate}
+.bar .clash.on{background:#2fa95b;color:#fff;animation:none}
+@keyframes wob{to{transform:rotate(-3deg) scale(1.05)}}
+.me{font-size:13px;text-align:center;opacity:.85}
+</style>
+  <div class="me" id="me">Your hand</div>
+  <div class="hand-wrap"><div class="hand" id="hand"></div></div>
+  <div class="bar" id="bar"></div>
+</div>
+
+<style>
+.modal{position:fixed;inset:0;background:#000b;display:none;place-items:center;z-index:5;padding:20px}
+.modal.on{display:grid}
+.panel{background:var(--bg);border:3px solid #fff;border-radius:22px;padding:22px;text-align:center;width:min(360px,100%)}
+.panel h2{font:28px 'Lilita One',Rubik,sans-serif;margin:0 0 6px}
+.panel p{margin:0 0 14px;opacity:.9}
+.colors{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.colors button{height:84px;border-radius:18px;border:3px solid #fff;font:22px 'Lilita One',Rubik,sans-serif;color:#fff;text-shadow:0 2px 0 #0005}
+.opts{display:flex;gap:8px;justify-content:center;margin:10px 0 16px}
+.opts button{width:54px;height:48px;border-radius:12px;border:2px solid #fff;background:transparent;font-weight:800;font-size:18px}
+.opts button.on{background:#fff;color:var(--bg)}
+.go{width:100%;min-height:54px;border-radius:16px;border:0;background:var(--gold);color:#3a2a00;font:22px 'Lilita One',Rubik,sans-serif;box-shadow:0 4px 0 #0006}
+.rules{text-align:left;font-size:14px;opacity:.85;margin:0 0 14px;padding-left:18px}
+.rules li{margin:3px 0}
+</style>
+<div class="modal on" id="start"><div class="panel">
+  <h2>Color Clash</h2>
+  <ul class="rules">
+    <li>Match the top card's <b>color</b> or <b>number/symbol</b>.</li>
+    <li>Wilds pick a new color. +4 makes the next player draw 4.</li>
+    <li>Can't play? Tap the deck to draw.</li>
+    <li>Down to 2 cards? Tap <b>Clash!</b> before you play, or draw 2.</li>
+  </ul>
+  <p>How many computer players?</p>
+  <div class="opts" id="nOpts"><button data-n="1">1</button><button data-n="2">2</button><button data-n="3" class="on">3</button></div>
+  <button class="go" id="startBtn">Deal</button>
+</div></div>
+<div class="modal" id="pick"><div class="panel"><h2>Pick a color</h2><div class="colors">
+  <button data-c="R" style="background:var(--R)">Red</button><button data-c="Y" style="background:var(--Y)">Yellow</button>
+  <button data-c="G" style="background:var(--G)">Green</button><button data-c="B" style="background:var(--B)">Blue</button>
+</div></div></div>
+<div class="modal" id="over"><div class="panel"><h2 id="overT"></h2><p id="overP"></p><button class="go" id="again">Play again</button></div></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const COL={R:'var(--R)',Y:'var(--Y)',G:'var(--G)',B:'var(--B)'},CNAME={R:'Red',Y:'Yellow',G:'Green',B:'Blue'};
+const NAMES=['Rosie','Gus','Dot'];
+const store={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+let wins=store.get('cc-wins',{you:0,cpu:0}),nOpp=store.get('cc-n',3);
+let deck,pile,players,turn,dirn,color,busy=false,saidClash=false,drewThisTurn=null,over=false;
+
+// ---- sound ----
+let ac;function tone(f,d=.08,type='triangle',v=.1,t0=0){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+t0;o.type=type;o.frequency.value=f;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d)}catch(e){}}
+const sfx={play:()=>tone(520,.07,'triangle',.08),draw:()=>tone(260,.06,'sawtooth',.04),
+  win:()=>[523,659,784,1047].forEach((f,i)=>tone(f,.2,'triangle',.12,i*.11)),lose:()=>[330,262].forEach((f,i)=>tone(f,.3,'sine',.1,i*.18)),
+  clash:()=>[880,1175].forEach((f,i)=>tone(f,.12,'square',.06,i*.08)),bad:()=>tone(150,.25,'square',.06)};
+
+function makeDeck(){const d=[];for(const c of 'RYGB'){d.push({c,v:'0'});for(let k=0;k<2;k++){for(let n=1;n<=9;n++)d.push({c,v:String(n)});d.push({c,v:'skip'},{c,v:'rev'},{c,v:'+2'})}}
+  for(let k=0;k<4;k++)d.push({c:'W',v:'wild'},{c:'W',v:'+4'});return shuffle(d)}
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a}
+function drawCard(){if(!deck.length){const top=pile.pop();deck=shuffle(pile.map(c=>c.c==='W'||c.wildPick?{c:'W',v:c.v}:c));pile=[top]}return deck.pop()}
+const top=()=>pile[pile.length-1];
+const sym=v=>({skip:'⊘',rev:'⇄','+2':'+2',wild:'WILD','+4':'+4'}[v]||v);
+function canPlay(card){const t=top();return card.c==='W'||card.c===color||card.v===t.v}
+
+function cardHTML(c,back){
+  if(back)return `<div class="card back"><span class="big">CLASH</span></div>`;
+  if(c.c==='W'){const lab=c.v==='+4'?'+4':'WILD';return `<div class="card wild"${c.pick?` style="border-color:${COL[c.pick]}"`:''}><span class="sm tl">${c.v==='+4'?'+4':'W'}</span><span class="big">${lab}</span><span class="sm br">${c.v==='+4'?'+4':'W'}</span></div>`}
+  const s=sym(c.v);return `<div class="card" style="--c:${COL[c.c]}"><span class="sm tl">${s}</span><span class="big">${s}</span><span class="sm br">${s}</span></div>`;
+}
+function sortHand(h){const o={R:0,Y:1,G:2,B:3,W:4},vo=v=>isNaN(+v)?({skip:10,rev:11,'+2':12,wild:13,'+4':14}[v]):+v;h.sort((a,b)=>o[a.c]-o[b.c]||vo(a.v)-vo(b.v))}
+
+function render(){
+  const me=players[0];
+  $('opps').style.setProperty('--n',players.length-1);
+  $('opps').innerHTML=players.slice(1).map((p,i)=>`<div class="opp${turn===i+1&&!over?' turn':''}">${p.hand.length===1?'<span class="tag">CLASH!</span>':''}<div class="nm">${p.name}</div><div class="mini">${'<span></span>'.repeat(Math.min(p.hand.length,7))}</div><div class="ct">${p.hand.length} card${p.hand.length===1?'':'s'}</div></div>`).join('');
+  $('draw').innerHTML=cardHTML(null,true);
+  $('discard').innerHTML=cardHTML(top());
+  $('dir').className='dir'+(dirn<0?' rev':'');
+  const myTurn=turn===0&&!busy&&!over;
+  $('draw').classList.toggle('hint',myTurn&&!drewThisTurn&&!me.hand.some(canPlay));
+  sortHand(me.hand);
+  $('hand').innerHTML=me.hand.map((c,i)=>`<button class="slot ${myTurn?(canPlay(c)&&(!drewThisTurn||c===drewThisTurn)?'ok':'no'):''}" data-i="${i}" aria-label="${c.c==='W'?c.v:CNAME[c.c]+' '+c.v}">${cardHTML(c)}</button>`).join('');
+  $('me').textContent=`You · ${me.hand.length} card${me.hand.length===1?'':'s'}`;
+  let bar='';
+  if(myTurn&&me.hand.length===2&&me.hand.some(canPlay))bar+=`<button class="clash${saidClash?' on':''}" id="clashBtn">${saidClash?'Clash! ✓':'Clash!'}</button>`;
+  if(myTurn&&drewThisTurn)bar+=`<button id="keep">Keep it</button>`;
+  $('bar').innerHTML=bar;
+  $("wins").innerHTML=`You ${wins.you}<br>CPU ${wins.cpu}`;
+}
+function status(html){$('status').innerHTML=html}
+function curDot(){return `<span class="cur" style="background:${COL[color]}"></span>`}
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const next=(from=turn,steps=1)=>((from+dirn*steps)%players.length+players.length)%players.length;
+
+function start(){
+  deck=makeDeck();pile=[];over=false;dirn=1;saidClash=false;drewThisTurn=null;
+  players=[{name:'You',hand:[],cpu:false},...NAMES.slice(0,nOpp).map(n=>({name:n,hand:[],cpu:true}))];
+  for(let k=0;k<7;k++)for(const p of players)p.hand.push(drawCard());
+  let first;do{first=drawCard();if(first.v==='+4'){deck.unshift(first);first=null}}while(!first);
+  pile.push(first);color=first.c==='W'?'RYGB'[Math.random()*4|0]:first.c;if(first.c==='W')first.pick=color;
+  turn=0;
+  // first card's action applies to the first player
+  if(first.v==='skip'){turn=1;status('First card skips you')}
+  else if(first.v==='rev'){dirn=-1;turn=0}
+  else if(first.v==='+2'){players[0].hand.push(drawCard(),drawCard());turn=1;status('First card: you draw 2')}
+  $('start').classList.remove('on');render();
+  if(turn!==0)setTimeout(loop,900);else status(`Your turn ${curDot()}`);
+}
+
+async function playCard(pi,idx,chosen){
+  const p=players[pi],card=p.hand.splice(idx,1)[0];
+  pile.push(card);sfx.play();
+  if(card.c==='W'){color=chosen;card.pick=chosen}else color=card.c;
+  drewThisTurn=null;
+  // Clash call check
+  if(p.hand.length===1){
+    if(p.cpu){status(`${p.name}: “Clash!”`);sfx.clash()}
+    else if(!saidClash){render();status('You forgot to call Clash! Draw 2');sfx.bad();p.hand.push(drawCard(),drawCard());await wait(1100)}
+  }
+  saidClash=false;
+  if(!p.hand.length){render();return finish(pi)}
+  let skip=1,msg='';
+  const nx=next(pi);
+  if(card.v==='skip'){skip=2;msg=`${players[nx].name==='You'?'You are':players[nx].name+' is'} skipped`}
+  else if(card.v==='rev'){dirn*=-1;if(players.length===2)skip=2;msg='Direction reversed'}
+  else if(card.v==='+2'){players[nx].hand.push(drawCard(),drawCard());skip=2;msg=`${players[nx].name==='You'?'You draw':players[nx].name+' draws'} 2`}
+  else if(card.v==='+4'){players[nx].hand.push(drawCard(),drawCard(),drawCard(),drawCard());skip=2;msg=`${players[nx].name==='You'?'You draw':players[nx].name+' draws'} 4`}
+  if(card.c==='W')msg=(msg?msg+' · ':'')+`Color is ${CNAME[color]}`;
+  turn=next(pi,card.v==='rev'&&players.length>2?1:skip);
+  render();if(msg)status(msg+' '+curDot());
+}
+
+function finish(pi){
+  over=true;render();
+  if(pi===0){wins.you++;sfx.win();$('overT').textContent='You win!';$('overP').textContent='You played your last card.'}
+  else{wins.cpu++;sfx.lose();$('overT').textContent=players[pi].name+' wins';$('overP').textContent=`You had ${players[0].hand.length} card${players[0].hand.length===1?'':'s'} left.`}
+  store.set('cc-wins',wins);render();setTimeout(()=>$('over').classList.add('on'),700);
+}
+
+// ---- computer turns ----
+function cpuChoose(p){
+  const h=p.hand,ok=h.map((c,i)=>[c,i]).filter(([c])=>canPlay(c));if(!ok.length)return null;
+  const nxt=players[next()],danger=nxt.hand.length<=2;
+  const score=([c])=>{let s=0;if(c.c!=='W')s+=10;if(c.c===color)s+=2;
+    if(['skip','+2','rev'].includes(c.v))s+=danger?20:-1;if(c.v==='+4')s=danger?25:-30;if(c.v==='wild')s=danger?5:-20;return s+Math.random()};
+  ok.sort((a,b)=>score(b)-score(a));return ok[0][1];
+}
+function bestColor(h){const n={R:0,Y:0,G:0,B:0};h.forEach(c=>c.c!=='W'&&n[c.c]++);return Object.keys(n).sort((a,b)=>n[b]-n[a])[0]}
+async function loop(){
+  while(!over&&players[turn].cpu){
+    busy=true;render();const p=players[turn];status(`${p.name} is thinking…`);
+    await wait(750+Math.random()*500);
+    let i=cpuChoose(p);
+    if(i==null){p.hand.push(drawCard());sfx.draw();render();status(`${p.name} draws`);await wait(600);
+      const c=p.hand[p.hand.length-1];if(canPlay(c))i=p.hand.length-1;}
+    if(i!=null){const c=p.hand[i];await playCard(turn,i,c.c==='W'?bestColor(p.hand.filter((_,j)=>j!==i)):null)}
+    else turn=next();
+    if(over){busy=false;return}
+    await wait(450);
+  }
+  busy=false;drewThisTurn=null;
+  if(!over){render();if(!$('status').innerHTML.includes('draw')&&!$('status').innerHTML.includes('skipped'))status(`Your turn ${curDot()}`);else setTimeout(()=>{if(turn===0&&!busy)status(`Your turn ${curDot()}`)},1200)}
+}
+
+// ---- your input ----
+let pendingWild=null;
+$('hand').addEventListener('click',e=>{
+  const b=e.target.closest('.slot');if(!b||turn!==0||busy||over)return;
+  const i=+b.dataset.i,c=players[0].hand[i];
+  if(drewThisTurn&&c!==drewThisTurn){sfx.bad();status('Play the card you drew, or keep it');return}
+  if(!canPlay(c)){sfx.bad();status(`Doesn't match ${curDot()}`);return}
+  if(c.c==='W'){pendingWild=i;$('pick').classList.add('on');return}
+  go(i,null);
+});
+$('pick').addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(!b)return;$('pick').classList.remove('on');go(pendingWild,b.dataset.c)});
+async function go(i,c){busy=true;await playCard(0,i,c);busy=false;if(!over)loop()}
+$('draw').onclick=()=>{
+  if(turn!==0||busy||over||drewThisTurn)return;
+  const c=drawCard();players[0].hand.push(c);sfx.draw();
+  if(canPlay(c)){drewThisTurn=c;render();status('You drew a playable card. Play it or keep it')}
+  else{status('No match. Next player');turn=next();render();loop()}
+};
+$('bar').addEventListener('click',e=>{
+  if(e.target.id==='clashBtn'){saidClash=true;sfx.clash();render();status('Clash! Now play a card')}
+  if(e.target.id==='keep'){drewThisTurn=null;turn=next();render();loop()}
+});
+$('nOpts').addEventListener('click',e=>{const b=e.target.closest('[data-n]');if(!b)return;nOpp=+b.dataset.n;store.set('cc-n',nOpp);[...$('nOpts').children].forEach(x=>x.classList.toggle('on',x===b))});
+[...$('nOpts').children].forEach(x=>x.classList.toggle('on',+x.dataset.n===nOpp));
+$('startBtn').onclick=start;
+$('again').onclick=()=>{$('over').classList.remove('on');$('start').classList.add('on')};
+// show an empty table behind the start screen
+players=[{name:'You',hand:[]},...NAMES.slice(0,nOpp).map(n=>({name:n,hand:[],cpu:true}))];deck=[];pile=[{c:'R',v:'7'}];color='R';turn=-1;dirn=1;render();
+}
+</script>
+</body>
+</html>

@@ -9,6 +9,9 @@ Open it in Safari on the iPhone, then Share → Add to Home Screen to give it it
 ## Games
 Dusk Glider · Perch & Prosper · MacBandit · Blackjack · Roulette · Sim Fish · Sammy the Snake 3D · Frogger · StuntCopter · Airborne! · Missile Command · Checkers 3D · Brainrot Heist · Realmshold · Engine Dyno 3D · Subwoofer Dyno · Ember Valley
 
+## Card games (vs computer players)
+Color Clash (Uno-style) · Stack Up (Skip-Bo-style) · Tenfold (Phase 10-style) · Barn Rush (Dutch Blitz-style)
+
 ## Music
 The Recital (classical music player)
 

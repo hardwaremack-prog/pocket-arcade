@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Barn Rush</title>
+<meta name="claude:search" content="A fast real-time farm card race for phones against computer players. Everyone plays at once: build shared color piles from 1 to 10, work down your own piles, and empty your Rush pile first. Red barn-board table with farm-colored cards.">
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Rubik:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#7a2a1c;--bg2:#3e130b;--ink:#fff;--gold:#ffd447;
+ --R:#d8402e;--Y:#e9a30f;--G:#3a9a3d;--B:#2f78c8}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+html,body{margin:0;height:100%;background:repeating-linear-gradient(90deg,#00000000 0 58px,#00000022 58px 60px),radial-gradient(110% 70% at 50% 45%,#963624 0%,var(--bg) 45%,var(--bg2) 100%);color:var(--ink);font:16px/1.35 Rubik,system-ui,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none}
+button{font:inherit;cursor:pointer;color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+#app{height:100%;display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top) + 10px) 10px calc(env(safe-area-inset-bottom) + 10px);max-width:640px;margin:auto;gap:6px}
+header{display:flex;align-items:center;justify-content:space-between;padding-left:104px;min-height:44px}
+h1{white-space:nowrap;font:26px/1 'Lilita One',Rubik,sans-serif;margin:0;color:var(--gold);text-shadow:0 2px 0 #0007}
+.sc{font-size:13px;font-weight:600;opacity:.9;text-align:right}
+:root{--cw:min(16vw,70px)}
+.card{width:var(--cw);height:calc(var(--cw)*1.4);border-radius:calc(var(--cw)*.13);background:#fffaf0;border:2px solid #fff;position:relative;display:grid;place-items:center;box-shadow:0 2px 6px #0007;flex:none;color:var(--c);overflow:hidden}
+.card .big{font:calc(var(--cw)*.5)/1 'Lilita One',Rubik,sans-serif;position:relative;z-index:1}
+.card .sm{position:absolute;left:8%;top:4%;font:calc(var(--cw)*.22)/1 'Lilita One',Rubik,sans-serif}
+.card .ico{position:absolute;right:6%;bottom:4%;font-size:calc(var(--cw)*.26);line-height:1}
+.card::before{content:"";position:absolute;inset:auto 0 0 0;height:22%;background:var(--c);opacity:.18}
+.card.back{background:repeating-linear-gradient(0deg,#a63b27 0 8px,#8e2f1e 8px 10px);border-color:#fff}
+.card.back::before{display:none}
+.card.back::after{content:"";position:absolute;inset:22% 18%;border:3px solid #fff;transform:none;background:linear-gradient(45deg,transparent 46%,#fff 46% 54%,transparent 54%),linear-gradient(-45deg,transparent 46%,#fff 46% 54%,transparent 54%)}
+.empty{width:var(--cw);height:calc(var(--cw)*1.4);border-radius:calc(var(--cw)*.13);border:2px dashed #ffffff66;flex:none;display:grid;place-items:center;font-size:11px;opacity:.75;text-align:center}
+.cnt{position:absolute;top:-8px;right:-8px;background:var(--gold);color:#3a1a00;font-weight:800;font-size:12px;border-radius:999px;min-width:22px;height:22px;display:grid;place-items:center;padding:0 5px;z-index:2}
+</style>
+</head>
+<body>
+<div id="app">
+  <header><h1>Barn Rush</h1><div class="sc" id="sc"></div></header>
+
+<style>
+.opps{display:grid;grid-template-columns:repeat(var(--n,3),minmax(0,1fr));gap:6px}
+.opp{background:#00000030;border-radius:12px;padding:5px 6px;display:flex;align-items:center;gap:6px;font-size:12.5px;line-height:1.2;--cw:26px}
+.opp b{font-size:14px;display:block}
+.opp .card{border-width:1px}.opp .card .sm,.opp .card .ico{display:none}.opp .card .big{font-size:15px}
+.opp.flash{animation:fl .4s}
+@keyframes fl{from{background:#ffd44766}}
+</style>
+  <div class="opps" id="opps"></div>
+
+<style>
+.center{flex:1;min-height:0;background:#00000026;border-radius:14px;padding:8px;display:flex;flex-wrap:wrap;gap:6px;align-content:flex-start;justify-content:center;--cw:min(10.5vw,46px);overflow:hidden}
+.center .cp{position:relative}
+.center .cp.new .card{animation:pop .25s ease-out}
+@keyframes pop{from{transform:scale(1.4)}}
+.center .hint{opacity:.7;font-size:13px;align-self:center;text-align:center;width:100%}
+.status{min-height:26px;text-align:center;font:18px 'Lilita One',Rubik,sans-serif;letter-spacing:.3px}
+.timer{font-size:12px;opacity:.75;text-align:center}
+</style>
+  <div class="center" id="center"></div>
+  <div class="status" id="status"></div>
+
+<style>
+.mine{display:grid;grid-template-columns:auto 1fr;gap:10px;align-items:end}
+.blitz{display:flex;flex-direction:column;align-items:center;gap:2px}
+.blitz .src .card{--cw:min(19vw,82px)}
+.posts{display:flex;gap:8px;justify-content:center}
+.src{border:0;background:none;padding:0;position:relative;border-radius:calc(var(--cw)*.13);transition:transform .1s}
+.src.sel{transform:translateY(-10px)}
+.src.sel .card{box-shadow:0 0 0 3px var(--gold),0 8px 14px #0008}
+.src.target{box-shadow:0 0 0 3px #8dffb4;border-radius:calc(var(--cw)*.13)}
+.src.bad{animation:shake .25s}
+@keyframes shake{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+.post .stackv{display:flex;flex-direction:column;align-items:center}
+.lbl{font-size:11px;opacity:.8;text-align:center;margin-top:2px}
+.wood{display:flex;gap:10px;justify-content:center;align-items:flex-end}
+.wood .flip{border:0;background:none;padding:0;position:relative}
+.wood .fan{display:flex}
+.wood .fan .ghost{margin-right:calc(var(--cw)*-.75);filter:brightness(.8)}
+.tip{font-size:12.5px;opacity:.85;text-align:center;min-height:17px}
+</style>
+  <div class="mine">
+    <div class="blitz"><button class="src" id="blitz" data-s="blitz"></button><div class="lbl">Rush pile</div></div>
+    <div><div class="posts" id="posts"></div><div class="lbl">Post piles (count down, warm/cool swap)</div></div>
+  </div>
+  <div class="wood">
+    <div style="display:flex;flex-direction:column;align-items:center"><button class="flip" id="flip" aria-label="Flip three"></button><div class="lbl">Tap to flip 3</div></div>
+    <div style="display:flex;flex-direction:column;align-items:center"><div class="fan" id="fan"></div><div class="lbl">Wood pile</div></div>
+  </div>
+  <div class="tip" id="tip"></div>
+</div>
+
+<style>
+.modal{position:fixed;inset:0;background:#000b;display:none;place-items:center;z-index:5;padding:16px}
+.modal.on{display:grid}
+.panel{background:var(--bg);border:3px solid var(--gold);border-radius:22px;padding:20px;text-align:center;width:min(380px,100%);max-height:92vh;overflow:auto}
+.panel h2{font:28px 'Lilita One',Rubik,sans-serif;margin:0 0 6px;color:var(--gold)}
+.panel p{margin:0 0 8px;opacity:.9}
+.opts{display:flex;gap:8px;justify-content:center;margin:4px 0 12px;flex-wrap:wrap}
+.opts button{min-width:54px;height:44px;border-radius:12px;border:2px solid #fff;background:transparent;font-weight:800;font-size:16px;padding:0 10px}
+.opts button.on{background:#fff;color:var(--bg)}
+.go{width:100%;min-height:52px;border-radius:16px;border:0;background:var(--gold);color:#3a1a00;font:22px 'Lilita One',Rubik,sans-serif;box-shadow:0 4px 0 #0006;margin-top:4px}
+.rules{text-align:left;font-size:13.5px;opacity:.9;margin:0 0 10px;padding-left:18px}
+.rules li{margin:3px 0}
+table.t{width:100%;border-collapse:collapse;margin:8px 0 12px;font-size:15px}
+table.t td,table.t th{padding:6px 4px;border-bottom:1px solid #ffffff30}
+table.t th{font-size:12px;opacity:.8;font-weight:600}
+.count{font:64px 'Lilita One',Rubik,sans-serif;color:var(--gold)}
+</style>
+<div class="modal on" id="start"><div class="panel">
+  <h2>Barn Rush</h2>
+  <ul class="rules">
+    <li><b>Everyone plays at once</b>, no turns. Be quick!</li>
+    <li>Center piles start with a <b>1</b> and go up to <b>10</b> in one color. Anyone can add to any pile.</li>
+    <li>Tap a card to send it to the center. If it can't go there, tap a post pile to move it.</li>
+    <li>Post piles count <b>down</b> and switch between warm (red/yellow) and cool (green/blue).</li>
+    <li>Empty your <b>Rush pile</b> to end the round. +1 for each card you put in the center, −2 for each card left in your Rush pile.</li>
+  </ul>
+  <p>Computer players</p>
+  <div class="opts" id="nOpts"><button data-v="1">1</button><button data-v="2">2</button><button data-v="3">3</button></div>
+  <p>Their speed</p>
+  <div class="opts" id="spOpts"><button data-v="1">Easy</button><button data-v="2">Normal</button><button data-v="3">Fast</button></div>
+  <p>Play to</p>
+  <div class="opts" id="toOpts"><button data-v="25">25</button><button data-v="50">50</button><button data-v="75">75</button></div>
+  <button class="go" id="startBtn">Start</button>
+</div></div>
+<div class="modal" id="cdM"><div class="panel"><div class="count" id="cd">3</div><p>Get ready…</p></div></div>
+<div class="modal" id="roundM"><div class="panel"><h2 id="rT"></h2><table class="t" id="rTab"></table><button class="go" id="nextBtn">Next round</button></div></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const COL={R:'var(--R)',Y:'var(--Y)',G:'var(--G)',B:'var(--B)'},ICO={R:'🐓',Y:'🌽',G:'🍀',B:'💧'};
+const warm=c=>c==='R'||c==='Y';
+const NAMES=['Rosie','Gus','Dot'];
+const SPEED={1:[1700,2600],2:[1000,1700],3:[600,1000]};
+const store={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+let nOpp=store.get('br-n',2),speed=store.get('br-sp',2),target=store.get('br-to',50);
+let players=[],center=[],done=[],live=false,sel=null,lastPlay=0,timers=[],shakeT=null,newest=-1;
+
+let ac;function tone(f,d=.08,type='triangle',v=.1,t0=0){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+t0;o.type=type;o.frequency.value=f;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d)}catch(e){}}
+const sfx={mine:v=>tone(380+v*55,.07,'triangle',.1),theirs:v=>tone(250+v*30,.05,'sine',.05),flip:()=>tone(700,.03,'square',.025),bad:()=>tone(140,.18,'square',.05),
+  done:()=>[784,988,1175].forEach((f,i)=>tone(f,.1,'triangle',.07,i*.05)),rush:()=>[523,659,784,1047,1319].forEach((f,i)=>tone(f,.16,'triangle',.12,i*.08)),go:()=>tone(880,.25,'square',.08)};
+
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a}
+function deal(p,pi){const d=[];for(const c of 'RYGB')for(let v=1;v<=10;v++)d.push({o:pi,c,v});shuffle(d);
+  p.blitz=d.splice(0,10);p.posts=[[d.pop()],[d.pop()],[d.pop()]];p.down=d;p.up=[];p.placed=0}
+const top=a=>a.length?a[a.length-1]:null;
+function cardHTML(c,big){if(!c)return '<div class="empty"></div>';if(c==='back')return '<div class="card back"></div>';
+  return `<div class="card" style="--c:${COL[c.c]}"><span class="sm">${c.v}</span><span class="big">${c.v}</span><span class="ico">${ICO[c.c]}</span></div>`}
+
+// ---- rules ----
+function centerSpot(c){if(c.v===1)return 'new';const i=center.findIndex(p=>p.c===c.c&&top(p.cards).v===c.v-1);return i<0?null:i}
+function postFits(c,post){const t=top(post);if(!t)return true;return c.v===t.v-1&&warm(c.c)!==warm(t.c)}
+function toCenter(pi,c){const s=centerSpot(c);if(s===null)return false;
+  if(s==='new'){center.push({c:c.c,cards:[c]});newest=center.length-1}else{center[s].cards.push(c);newest=s}
+  players[pi].placed++;lastPlay=performance.now();
+  if(c.v===10){const i=newest;done.push(center[i]);center.splice(i,1);newest=-1;sfx.done()}
+  pi===0?sfx.mine(c.v):sfx.theirs(c.v);
+  if(pi>0){const el=document.querySelectorAll('.opp')[pi-1];if(el){el.classList.remove('flash');void el.offsetWidth;el.classList.add('flash')}}
+  return true}
+// take a card from a source; refill an emptied post pile from the rush pile
+function takeFrom(p,src){let c;
+  if(src==='blitz')c=p.blitz.pop();else if(src==='wood')c=p.up.pop();else{const i=+src.slice(4);c=p.posts[i].pop();if(!p.posts[i].length&&p.blitz.length)p.posts[i].push(p.blitz.pop())}
+  return c}
+function peek(p,src){if(src==='blitz')return top(p.blitz);if(src==='wood')return top(p.up);return top(p.posts[+src.slice(4)])}
+function flip(p){if(!p.down.length){p.down=p.up.reverse();p.up=[];return}for(let k=0;k<3&&p.down.length;k++)p.up.push(p.down.pop())}
+function afterMove(pi){const p=players[pi];
+  for(let i=0;i<3;i++)if(!p.posts[i].length&&p.blitz.length)p.posts[i].push(p.blitz.pop());
+  if(!p.blitz.length)endRound(pi);}
+
+// ---- render ----
+function render(){
+  const me=players[0];
+  $('sc').innerHTML=`You ${me.total||0} pts<br>to ${target}`;
+  $('opps').style.setProperty('--n',players.length-1);
+  $('opps').innerHTML=players.slice(1).map(p=>`<div class="opp">${cardHTML(top(p.blitz))}<div><b>${p.name}</b>Rush ${p.blitz.length}<br>${p.total||0} pts</div></div>`).join('');
+  $('center').innerHTML=center.length?center.map((p,i)=>`<div class="cp${i===newest?' new':''}">${cardHTML(top(p.cards))}</div>`).join(''):'<div class="hint">Center piles: start one with any 1</div>';
+  newest=-1;
+  $('blitz').innerHTML=cardHTML(top(me.blitz))+`<span class="cnt">${me.blitz.length}</span>`;
+  $('blitz').classList.toggle('sel',sel==='blitz');
+  $('posts').innerHTML=me.posts.map((pp,i)=>`<button class="src post${sel==='post'+i?' sel':''}${sel&&sel!=='post'+i&&!sel.startsWith('post')&&postFits(peek(me,sel),pp)?' target':''}" data-s="post${i}">${cardHTML(top(pp))}${pp.length>1?`<span class="cnt">${pp.length}</span>`:''}</button>`).join('');
+  $('flip').innerHTML=(me.down.length?cardHTML('back'):'<div class="empty">Turn<br>over</div>')+(me.down.length?`<span class="cnt">${me.down.length}</span>`:'');
+  const u=me.up;$('fan').innerHTML=(u.length>1?`<div class="ghost">${cardHTML(u[u.length-2])}</div>`:'')+`<button class="src" data-s="wood" ${sel==='wood'?'style="transform:translateY(-10px)"':''}>${cardHTML(top(u))}</button>`;
+  if(sel==='wood')$('fan').querySelector('.src').classList.add('sel');
+  $('tip').textContent=!live?'':sel?'Tap a glowing post pile, or the same card to cancel':'Tap a card to send it to the center';
+}
+const status=t=>$('status').textContent=t;
+
+// ---- your input ----
+$('app').addEventListener('click',e=>{
+  if(!live)return;const me=players[0];
+  if(e.target.closest('#flip')){flip(me);sfx.flip();sel=null;render();return}
+  const b=e.target.closest('[data-s]');if(!b)return;const src=b.dataset.s;
+  const c=peek(me,src);
+  // moving a selected card onto a post pile
+  if(sel&&src.startsWith('post')&&sel!==src){const sc=peek(me,sel),post=me.posts[+src.slice(4)];
+    if(sc&&postFits(sc,post)){takeFrom(me,sel);post.push(sc);sel=null;sfx.flip();afterMove(0);render();return}
+    b.classList.add('bad');sfx.bad();status('Post piles go down one, warm ↔ cool');return}
+  if(!c)return;
+  if(sel===src){sel=null;render();return}
+  if(centerSpot(c)!==null){takeFrom(me,src);toCenter(0,c);sel=null;afterMove(0);render();return}
+  if(src.startsWith('post')){b.classList.add('bad');sfx.bad();status(`No center pile wants a ${c.v} yet`);setTimeout(()=>b.classList.remove('bad'),300);return}
+  sel=src;sfx.flip();render();
+});
+
+// ---- computer players ----
+function cpuAct(pi){
+  if(!live)return;const p=players[pi];
+  const srcs=['blitz','post0','post1','post2','wood'];
+  // 1. anything to the center (rush pile first)
+  for(const s of srcs){const c=peek(p,s);if(c&&centerSpot(c)!==null){takeFrom(p,s);toCenter(pi,c);afterMove(pi);render();return}}
+  // 2. rush card onto a post pile
+  const bt=top(p.blitz);if(bt)for(let i=0;i<3;i++)if(postFits(bt,p.posts[i])){p.posts[i].push(p.blitz.pop());afterMove(pi);render();return}
+  // 3. wood card onto a post pile (sometimes)
+  const wt=top(p.up);if(wt&&Math.random()<.5)for(let i=0;i<3;i++)if(postFits(wt,p.posts[i])){p.posts[i].push(p.up.pop());render();return}
+  // 4. flip
+  flip(p);render();
+}
+function schedule(pi){const [a,b]=SPEED[speed];const t=setTimeout(()=>{if(!live)return;cpuAct(pi);schedule(pi)},a+Math.random()*(b-a));timers.push(t)}
+function stuckCheck(){if(!live)return;
+  if(performance.now()-lastPlay>14000){for(const p of players){const all=shuffle([...p.down,...p.up]);p.down=all;p.up=[]}lastPlay=performance.now();status('Stuck! Everyone’s wood pile is shuffled');render()}
+  timers.push(setTimeout(stuckCheck,1000))}
+
+// ---- rounds ----
+function newGame(){players=[{name:'You'},...NAMES.slice(0,nOpp).map(n=>({name:n,cpu:true}))].map(p=>({...p,total:0}));round()}
+function round(){
+  center=[];done=[];sel=null;players.forEach(deal);render();status('');
+  $('start').classList.remove('on');$('roundM').classList.remove('on');$('cdM').classList.add('on');
+  let n=3;$('cd').textContent=n;
+  const tick=()=>{n--;if(n>0){$('cd').textContent=n;tone(520,.1,'triangle',.08);setTimeout(tick,650)}else{$('cdM').classList.remove('on');go()}};tone(520,.1,'triangle',.08);setTimeout(tick,650);
+}
+function go(){live=true;lastPlay=performance.now();sfx.go();status('Go!');render();for(let i=1;i<players.length;i++)schedule(i);stuckCheck()}
+function endRound(pi){
+  if(!live)return;live=false;timers.forEach(clearTimeout);timers=[];sel=null;
+  sfx.rush();status(pi===0?'RUSH! You emptied your pile':`${players[pi].name} called RUSH!`);render();
+  for(const p of players){p.rp=p.placed-2*p.blitz.length;p.total+=p.rp}
+  const winner=players.filter(p=>p.total>=target).sort((a,b)=>b.total-a.total)[0];
+  $('rT').textContent=winner?(winner.name==='You'?'You win the game!':`${winner.name} wins the game`):(pi===0?'You called RUSH!':`${players[pi].name} called RUSH!`);
+  $('rTab').innerHTML='<tr><th></th><th>Center</th><th>Rush left</th><th>Round</th><th>Total</th></tr>'+players.map(p=>`<tr><td><b>${p.name}</b></td><td>+${p.placed}</td><td>${p.blitz.length?'−'+2*p.blitz.length:'0'}</td><td>${p.rp>=0?'+'+p.rp:'−'+(-p.rp)}</td><td><b>${p.total}</b></td></tr>`).join('');
+  $('nextBtn').textContent=winner?'New game':'Next round';$('nextBtn').dataset.over=winner?'1':'';
+  setTimeout(()=>$('roundM').classList.add('on'),900);
+}
+$('nextBtn').onclick=()=>{if($('nextBtn').dataset.over){$('roundM').classList.remove('on');$('start').classList.add('on')}else round()};
+
+function opt(id,get,set){const box=$(id);box.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;set(+b.dataset.v);[...box.children].forEach(x=>x.classList.toggle('on',x===b))});[...box.children].forEach(x=>x.classList.toggle('on',+x.dataset.v===get()))}
+opt('nOpts',()=>nOpp,v=>{nOpp=v;store.set('br-n',v)});opt('spOpts',()=>speed,v=>{speed=v;store.set('br-sp',v)});opt('toOpts',()=>target,v=>{target=v;store.set('br-to',v)});
+$('startBtn').onclick=newGame;
+players=[{name:'You'},...NAMES.slice(0,nOpp).map(n=>({name:n,cpu:true}))];players.forEach(deal);render();
+}
+</script>
+</body>
+</html>
