@@ -7,6 +7,6 @@ One tappable menu for all of Charles's games that play on an iPhone.
 Open it in Safari on the iPhone, then Share → Add to Home Screen to give it its own icon. Tap a game to play it full screen; tap **◀ Menu** to go back.
 
 ## Games
-Dusk Glider · Perch & Prosper · MacBandit · Sim Fish · Sammy the Snake 3D · Frogger · StuntCopter · Airborne! · Missile Command · Checkers 3D · Brainrot Heist · Realmshold · Engine Dyno 3D · Subwoofer Dyno · Ember Valley
+Dusk Glider · Perch & Prosper · MacBandit · Blackjack · Roulette · Sim Fish · Sammy the Snake 3D · Frogger · StuntCopter · Airborne! · Missile Command · Checkers 3D · Brainrot Heist · Realmshold · Engine Dyno 3D · Subwoofer Dyno · Ember Valley
 
 Each game is a copy from its own repo, kept in `games/<name>/index.html`. Card pictures are in `art/`.

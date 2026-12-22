@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Roulette</title>
+<meta name="claude:search" content="An American roulette table for phones with 0 and 00. Tap chips onto numbers, colors, dozens and columns, then spin the wheel and watch the ball drop. Green felt layout with a wooden wheel.">
+<link href="https://fonts.googleapis.com/css2?family=Rye&family=Rubik:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--felt:#0f6b3f;--felt2:#0a5130;--gold:#e8c35a;--ink:#fffbe8;--red:#c8202f;--blk:#1b1b1b;--line:#ffffffb0}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;min-height:100%;background:radial-gradient(120% 80% at 50% 30%,var(--felt) 0%,var(--felt2) 70%,#063a22 100%) fixed;color:var(--ink);font:16px/1.4 Rubik,system-ui,sans-serif;user-select:none;-webkit-user-select:none}
+button{font:inherit;cursor:pointer}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+#app{display:flex;flex-direction:column;gap:8px;padding:calc(env(safe-area-inset-top) + 10px) 12px calc(env(safe-area-inset-bottom) + 12px);max-width:520px;margin:auto}
+header{display:flex;align-items:center;justify-content:space-between;padding-left:104px;min-height:44px}
+h1{font:26px/1 Rye,serif;margin:0;color:var(--gold);text-shadow:0 2px 0 #0006}
+.bank{text-align:right;font-weight:800;font-size:18px}
+.bank small{display:block;font-weight:600;font-size:12px;opacity:.75}
+.hist{display:flex;gap:5px;overflow:hidden;min-height:30px;align-items:center}
+.hist span{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:13px;border:2px solid #fff6}
+.hist span:first-child{border-color:var(--gold);transform:scale(1.1)}
+.hist .r{background:var(--red)}.hist .b{background:var(--blk)}.hist .g{background:#138a4b}
+.hist em{font-style:normal;font-size:13px;opacity:.7}
+.msg{min-height:30px;text-align:center;font:19px Rye,serif;color:var(--gold);text-shadow:0 2px 0 #0008}
+.msg.win{color:#fff3a6}.msg.lose{color:#ffc4b8}
+</style>
+</head>
+<body>
+<div id="app">
+  <header><h1>Roulette</h1><div class="bank"><small>Bank</small>$<span id="bank">1000</span></div></header>
+  <div class="hist" id="hist"><em>Last numbers show here</em></div>
+  <div class="msg" id="msg">Tap a chip, then tap the table</div>
+
+<style>
+.board{display:grid;grid-template-columns:44px repeat(3,minmax(0,1fr)) ;gap:0;border:2px solid var(--line);border-radius:10px;overflow:hidden;background:#0c5c36}
+.cell{position:relative;border:1px solid var(--line);display:grid;place-items:center;font-weight:800;font-size:15px;min-height:30px;background:transparent;color:#fff;padding:0}
+.cell.n.r span{background:var(--red)}.cell.n.b span{background:var(--blk)}
+.cell.n span{display:grid;place-items:center;width:28px;height:22px;border-radius:6px}
+.cell.z{background:#138a4b;min-height:36px;font-size:17px}
+.zeros{grid-column:2/5;display:grid;grid-template-columns:1fr 1fr}
+.doz{writing-mode:vertical-rl;transform:rotate(180deg);font-size:13px;grid-column:1}
+.colrow{grid-column:2/5;display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+.colrow .cell{min-height:32px;font-size:13px}
+.corner{grid-column:1;border:1px solid var(--line)}
+.outs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:2px solid var(--line);border-radius:10px;overflow:hidden;margin-top:6px}
+.outs .cell{min-height:40px;font-size:14px}
+.diamond{width:26px;height:18px;transform:rotate(0)}
+.cell.win{animation:flash .5s 6 alternate}
+@keyframes flash{to{background:#fff3a6;color:#000}}
+.stack{position:absolute;right:2px;top:50%;transform:translateY(-50%);min-width:24px;height:24px;border-radius:50%;border:3px dashed #fff;display:grid;place-items:center;font-size:10px;font-weight:800;box-shadow:0 2px 0 #0007;pointer-events:none;padding:0 2px;z-index:1}
+.cell.n .stack{right:50%;transform:translate(50%,-50%)}
+</style>
+  <div class="board" id="board"></div>
+  <div class="outs" id="outs"></div>
+
+<style>
+.chips{display:flex;justify-content:center;gap:8px;padding:4px 0}
+.chip{width:50px;height:50px;border-radius:50%;border:4px dashed #fff;display:grid;place-items:center;font-weight:800;font-size:14px;color:#fff;box-shadow:0 3px 0 #0006,inset 0 0 0 4px #0003;flex:none;transition:transform .12s}
+.chip.on{transform:translateY(-6px) scale(1.08);outline:3px solid var(--gold);outline-offset:2px}
+.c1{background:#e9e9e9;color:#222!important;border-color:#7a7a7a!important}.c5{background:#c8202f}.c25{background:#1d8a4a}.c100{background:#222;border-color:#e8c35a!important}.c500{background:#6a2a9c}
+.actions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.actions button{min-height:52px;border-radius:14px;border:0;background:#fffbe8;color:#2a1d00;font-weight:800;box-shadow:0 4px 0 #9a9580}
+.actions button.go{background:var(--gold);box-shadow:0 4px 0 #8a6a14}
+.actions button:active{transform:translateY(3px)}
+.actions button:disabled{opacity:.35}
+.betline{text-align:center;font-weight:800}
+</style>
+  <div class="betline">Total bet: $<span id="tot">0</span></div>
+  <div class="chips" id="chips"></div>
+  <div class="actions"><button id="undo">Undo</button><button id="clear">Clear</button><button id="rebet">Rebet</button><button class="go" id="spin">Spin</button></div>
+</div>
+
+<style>
+#wheelBox{position:fixed;inset:0;background:#000c;display:none;place-items:center;z-index:4;padding:20px}
+#wheelBox.on{display:grid}
+#wheelBox canvas{width:min(88vw,420px);height:min(88vw,420px)}
+#wheelBox p{text-align:center;font:24px Rye,serif;color:var(--gold);margin:14px 0 0;min-height:32px}
+#broke{position:fixed;inset:0;background:#000a;display:none;place-items:center;z-index:5}
+#broke.on{display:grid}
+#broke div{background:var(--felt2);border:2px solid var(--gold);border-radius:20px;padding:24px;text-align:center;max-width:300px}
+#broke h2{font:24px Rye,serif;color:var(--gold);margin:0 0 8px}
+</style>
+<div id="wheelBox"><div><canvas id="wheel" width="840" height="840"></canvas><p id="wmsg"></p></div></div>
+<div id="broke"><div><h2>Out of chips</h2><p>The house spots you a fresh $1,000.</p><div class="actions"><button class="go" style="grid-column:span 4" id="refill">Back to the table</button></div></div></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const ORDER=['0','28','9','26','30','11','7','20','32','17','5','22','34','15','3','24','36','13','1','00','27','10','25','29','12','8','19','31','18','6','21','33','16','4','23','35','14','2'];
+const REDS=new Set([1,3,5,7,9,12,14,16,18,19,21,23,25,27,30,32,34,36]);
+const color=n=>(n==='0'||n==='00')?'g':REDS.has(+n)?'r':'b';
+const CHIPS=[1,5,25,100,500];
+const store={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+let bank=store.get('rl-bank',1000),hist=store.get('rl-hist',[]),chip=5,bets={},log=[],last={},spinning=false;
+
+// payout multipliers (winnings per $1, stake returned on top)
+const PAY={n:35,doz:2,col:2,red:1,black:1,odd:1,even:1,low:1,high:1};
+const LABEL={red:'Red',black:'Black',odd:'Odd',even:'Even',low:'1–18',high:'19–36'};
+function wins(key,n){
+  const [t,v]=key.split(':');const x=+n,z=(n==='0'||n==='00');
+  if(t==='n')return v===n;
+  if(z)return false;
+  if(t==='doz')return Math.ceil(x/12)===+v;
+  if(t==='col')return ((x-1)%3)+1===+v;
+  return {red:REDS.has(x),black:!REDS.has(x),odd:x%2===1,even:x%2===0,low:x<=18,high:x>=19}[t];
+}
+
+// ---- sound ----
+let ac;function tone(f,d=.08,type='triangle',v=.1,t0=0){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+t0;o.type=type;o.frequency.value=f;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d)}catch(e){}}
+const click=()=>tone(2200,.03,'square',.04);
+
+// ---- build table ----
+function cellBtn(key,cls,inner){return `<button class="cell ${cls}" data-k="${key}">${inner}</button>`}
+function buildBoard(){
+  let h=`<div class="corner"></div><div class="zeros">${cellBtn('n:0','z','0')}${cellBtn('n:00','z','00')}</div>`;
+  for(let row=0;row<12;row++){
+    if(row%4===0)h+=`<button class="cell doz" data-k="doz:${row/4+1}" style="grid-row:span 4">${['1st 12','2nd 12','3rd 12'][row/4]}</button>`;
+    for(let c=1;c<=3;c++){const n=String(row*3+c);h+=cellBtn('n:'+n,'n '+color(n),`<span>${n}</span>`)}
+  }
+  h+=`<div class="corner"></div><div class="colrow">${[1,2,3].map(c=>cellBtn('col:'+c,'','2 to 1')).join('')}</div>`;
+  $('board').innerHTML=h;
+  $('outs').innerHTML=['low','even','red','black','odd','high'].map(k=>cellBtn(k,'',k==='red'?'<span style="color:#ff6b78">◆ Red</span>':k==='black'?'◆ Black':LABEL[k])).join('');
+  $('chips').innerHTML=CHIPS.map(v=>`<button class="chip c${v}${v===chip?' on':''}" data-v="${v}">${v}</button>`).join('');
+}
+const total=()=>Object.values(bets).reduce((a,b)=>a+b,0);
+function chipColor(v){return v>=500?'#6a2a9c':v>=100?'#222':v>=25?'#1d8a4a':v>=5?'#c8202f':'#bbb'}
+function render(){
+  $('bank').textContent=bank.toLocaleString();$('tot').textContent=total().toLocaleString();
+  document.querySelectorAll('.cell[data-k]').forEach(c=>{const v=bets[c.dataset.k];let s=c.querySelector('.stack');
+    if(v){if(!s){s=document.createElement('i');s.className='stack';c.appendChild(s)}s.textContent=v>=1000?(v/1000).toFixed(v%1000?1:0)+'k':v;s.style.background=chipColor(v);s.style.fontStyle='normal'}else if(s)s.remove()});
+  document.querySelectorAll('.chip').forEach(b=>b.classList.toggle('on',+b.dataset.v===chip));
+  $('hist').innerHTML=hist.length?hist.map(n=>`<span class="${color(n)}">${n}</span>`).join(''):'<em>Last numbers show here</em>';
+  $('spin').disabled=!total()||spinning;$('undo').disabled=!log.length;$('clear').disabled=!total();
+  $('rebet').disabled=!Object.keys(last).length||total()>0;
+  store.set('rl-bank',bank);store.set('rl-hist',hist);
+}
+function msg(t,c=''){$('msg').textContent=t;$('msg').className='msg '+c}
+
+document.addEventListener('click',e=>{
+  if(spinning)return;
+  const ch=e.target.closest('.chip');if(ch){chip=+ch.dataset.v;click();render();return}
+  const cell=e.target.closest('.cell[data-k]');if(!cell)return;
+  if(chip>bank-total()){msg("Not enough in the bank for that chip",'lose');return}
+  const k=cell.dataset.k;bets[k]=(bets[k]||0)+chip;log.push([k,chip]);click();msg('');render();
+});
+$('undo').onclick=()=>{const l=log.pop();if(!l)return;bets[l[0]]-=l[1];if(bets[l[0]]<=0)delete bets[l[0]];render()};
+$('clear').onclick=()=>{bets={};log=[];render()};
+$('rebet').onclick=()=>{const need=Object.values(last).reduce((a,b)=>a+b,0);if(need>bank){msg("Not enough in the bank to rebet",'lose');return}bets={...last};log=Object.entries(last);render()};
+$('refill').onclick=()=>{bank=1000;$('broke').classList.remove('on');render()};
+
+// ---- wheel ----
+const cv=$('wheel'),g=cv.getContext('2d'),W=840,C=W/2,N=ORDER.length,SEG=Math.PI*2/N;
+function drawWheel(rot,ballA,ballR){
+  g.clearRect(0,0,W,W);
+  // wooden rim
+  let gr=g.createRadialGradient(C,C,300,C,C,415);gr.addColorStop(0,'#5a2e12');gr.addColorStop(1,'#2b1306');
+  g.fillStyle=gr;g.beginPath();g.arc(C,C,415,0,7);g.fill();
+  g.strokeStyle='#e8c35a';g.lineWidth=6;g.beginPath();g.arc(C,C,372,0,7);g.stroke();
+  // pockets
+  for(let i=0;i<N;i++){const a0=rot+i*SEG-SEG/2-Math.PI/2,n=ORDER[i];
+    g.fillStyle={r:'#c8202f',b:'#151515',g:'#138a4b'}[color(n)];
+    g.beginPath();g.moveTo(C,C);g.arc(C,C,368,a0,a0+SEG);g.closePath();g.fill();
+    g.strokeStyle='#e8c35a';g.lineWidth=2;g.stroke();
+    g.save();g.translate(C,C);g.rotate(a0+SEG/2+Math.PI/2);g.fillStyle='#fff';g.font='bold 30px Rubik,sans-serif';g.textAlign='center';g.fillText(n,0,-325);g.restore();}
+  // inner cone
+  gr=g.createRadialGradient(C-40,C-40,20,C,C,270);gr.addColorStop(0,'#8a4b22');gr.addColorStop(1,'#3a1a08');
+  g.fillStyle=gr;g.beginPath();g.arc(C,C,270,0,7);g.fill();
+  g.strokeStyle='#e8c35a';g.lineWidth=4;g.beginPath();g.arc(C,C,270,0,7);g.stroke();
+  // turret
+  g.save();g.translate(C,C);g.rotate(rot);g.fillStyle='#e8c35a';
+  for(let k=0;k<4;k++){g.rotate(Math.PI/2);g.beginPath();g.ellipse(0,-70,14,70,0,0,7);g.fill()}
+  g.beginPath();g.arc(0,0,34,0,7);g.fill();g.restore();
+  // ball
+  const bx=C+Math.cos(ballA)*ballR,by=C+Math.sin(ballA)*ballR;
+  gr=g.createRadialGradient(bx-5,by-5,2,bx,by,14);gr.addColorStop(0,'#fff');gr.addColorStop(1,'#bbb');
+  g.fillStyle=gr;g.beginPath();g.arc(bx,by,14,0,7);g.fill();
+}
+drawWheel(0,-Math.PI/2,392);
+
+$('spin').onclick=async()=>{
+  if(!total()||spinning)return;
+  spinning=true;const stake=total();bank-=stake;last={...bets};render();msg('');
+  const idx=crypto.getRandomValues(new Uint32Array(1))[0]%N,result=ORDER[idx];
+  $('wheelBox').classList.add('on');$('wmsg').textContent='No more bets';
+  const dur=5200,t0=performance.now();
+  const wheelTurns=Math.PI*2*3, rotEnd=wheelTurns+Math.random()*Math.PI*2;
+  // ball ends in the pocket's angle (absolute) at the final wheel rotation
+  const pocketA=rotEnd+idx*SEG-Math.PI/2;
+  const ballEnd=pocketA-Math.PI*2*5; // ball runs the other way, 5 laps
+  let lastTick=0;
+  await new Promise(res=>{function f(now){const p=Math.min(1,(now-t0)/dur),e=1-Math.pow(1-p,3);
+    const rot=rotEnd*e, ba=-Math.PI/2+(ballEnd+Math.PI/2)*e;
+    const br=p<.65?392:p<.85?392-(392-345)*((p-.65)/.2):345;
+    drawWheel(rot,ba,br);
+    if(p>.6&&now-lastTick>60+(p*400)){lastTick=now;tone(900+Math.random()*400,.02,'square',.03)}
+    if(p<1)requestAnimationFrame(f);else res()}requestAnimationFrame(f)});
+  // settle
+  let won=0;
+  for(const [k,v] of Object.entries(bets)){if(wins(k,result))won+=v*(PAY[k.split(':')[0]]+1)}
+  bank+=won;hist.unshift(result);hist=hist.slice(0,12);
+  const cname={r:'Red',b:'Black',g:'Green'}[color(result)];
+  $('wmsg').textContent=`${result} ${cname}`;
+  if(won>0){[523,659,784,1047].forEach((f,i)=>tone(f,.2,'triangle',.12,i*.11))}else tone(220,.3,'sine',.1);
+  await new Promise(r=>setTimeout(r,1500));
+  $('wheelBox').classList.remove('on');
+  const net=won-stake;
+  msg(won>0?(net>=0?`${result} ${cname} — you win $${won.toLocaleString()}!`:`${result} — back $${won}, down $${-net}`):`${result} ${cname} — house wins`,won>0?'win':'lose');
+  document.querySelectorAll(`.cell[data-k="n:${result}"]`).forEach(c=>c.classList.add('win'));
+  setTimeout(()=>document.querySelectorAll('.cell.win').forEach(c=>c.classList.remove('win')),3200);
+  bets={};log=[];spinning=false;render();
+  if(bank<=0)$('broke').classList.add('on');
+};
+buildBoard();render();
+}
+</script>
+</body>
+</html>
